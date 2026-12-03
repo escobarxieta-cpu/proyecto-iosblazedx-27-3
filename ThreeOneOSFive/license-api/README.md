@@ -45,7 +45,7 @@ La app también consulta `POST /v1/licenses/validate` al iniciar, al volver a pr
 4. Configura `TELEGRAM_ADMIN_BOT_TOKEN` y `TELEGRAM_ADMIN_IDS` en **Environment**. Si también utilizarás el bot de revendedores, configura `TELEGRAM_RESELLER_BOT_TOKEN`.
 5. En Supabase, crea un proyecto y abre **Connect → Session pooler** (puerto `5432`). Copia su URI PostgreSQL y configura `SUPABASE_DB_URL` en **Environment** de Render. El servidor creará las tablas automáticamente y habilitará RLS, sin políticas para las claves públicas/anon.
    Puedes reutilizar una base de datos existente de otras aplicaciones: Blazed X usa su esquema independiente `blazedx` con las tablas `licenses` y `resellers`, sin modificar las tablas de los demás esquemas.
-6. Copia la URL HTTPS pública de Render y reemplaza `https://api.example.com` en `ThreeOneOSFive/Info.plist`, clave `LicenseAPIBaseURL` **antes de compilar la app**.
+6. La app usa `https://blazedx-license-api.onrender.com`, configurada en `ThreeOneOSFive/Info.plist` bajo la clave `LicenseAPIBaseURL`. Si cambias de servicio, actualiza esa clave antes de compilar la app.
 7. Comprueba `https://TU-SERVICIO.onrender.com/health` y prueba una key temporal en el iPhone.
 
 No incluyas el URI de PostgreSQL, las contraseñas ni los tokens en la app o en Git. La API y los bots corren en Render; la aplicación solo necesita la URL pública. La base de datos queda en Supabase y no se borra al reiniciarse Render. La expiración se cuenta desde la **creación** de la key, no desde su primera activación.
