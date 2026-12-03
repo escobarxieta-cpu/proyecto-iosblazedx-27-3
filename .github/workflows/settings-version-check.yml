@@ -1,0 +1,58 @@
+name: Settings iOS version list check
+
+on:
+  push:
+    paths:
+      - "ThreeOneOSFive/helpers/SupportPolicy.swift"
+      - "ThreeOneOSFive/views/SettingsView.swift"
+      - ".github/workflows/settings-version-check.yml"
+  pull_request:
+    paths:
+      - "ThreeOneOSFive/helpers/SupportPolicy.swift"
+      - "ThreeOneOSFive/views/SettingsView.swift"
+      - ".github/workflows/settings-version-check.yml"
+
+jobs:
+  verify-settings-version-list:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile and verify version-list policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'ExploitSupportPolicy.settingsDisplayVersions.filter { $0.major == major }' \
+            ThreeOneOSFive/views/SettingsView.swift
+
+          cat > "$RUNNER_TEMP/main.swift" <<'SWIFT'
+          import Foundation
+
+          let iOS27Rows = ExploitSupportPolicy.settingsDisplayVersions
+              .filter { $0.major == 27 }
+              .map { "\($0.version)=\($0.builds.joined(separator: ","))" }
+
+          let expectedSuffix = [
+              "27.2.1=24B156,24B91034",
+              "27.3=24C5037i"
+          ]
+
+          guard Array(iOS27Rows.suffix(expectedSuffix.count)) == expectedSuffix else {
+              fatalError("The latest iOS 27 builds are missing or out of order: \(iOS27Rows)")
+          }
+
+          guard !ExploitSupportPolicy.isSupported(
+              major: 27, minor: 2, patch: 1, build: "24B156"
+          ), !ExploitSupportPolicy.isSupported(
+              major: 27, minor: 3, patch: 0, build: "24C5037i"
+          ) else {
+              fatalError("Display-only builds must not silently enter the runtime support allowlist.")
+          }
+
+          print("Settings list order verified: \(expectedSuffix.joined(separator: " → "))")
+          SWIFT
+
+          swiftc ThreeOneOSFive/helpers/SupportPolicy.swift "$RUNNER_TEMP/main.swift" \
+            -o "$RUNNER_TEMP/settings-version-check"
+          "$RUNNER_TEMP/settings-version-check"
