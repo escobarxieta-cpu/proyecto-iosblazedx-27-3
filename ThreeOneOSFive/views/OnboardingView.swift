@@ -17,7 +17,8 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            BlazedInterfaceBackground()
+            NeonBackdrop()
+            FallingRedParticlesBackdrop()
 
             VStack(spacing: 0) {
                 header
@@ -26,7 +27,6 @@ struct OnboardingView: View {
             }
         }
         .tint(AppTheme.accent)
-        .buttonStyle(BlazePulseButtonStyle())
         .animation(.spring(response: 0.38, dampingFraction: 0.84), value: step)
         .animation(.spring(response: 0.38, dampingFraction: 0.84), value: languageCode)
     }
@@ -47,7 +47,7 @@ struct OnboardingView: View {
 
             Text(language.text("onboarding.step", "\(step.rawValue + 1)", "\(OnboardingStep.allCases.count)"))
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -78,28 +78,17 @@ struct OnboardingView: View {
         }
     }
 
-    private func languageNativeName(for option: AppLanguage) -> String {
-        switch option.rawValue {
-        case "en": return "English"
-        case "es": return "Español"
-        case "pt-BR": return "Português"
-        case "vi": return "Tiếng Việt"
-        default: return "简体中文"
-        }
-    }
-
     private var languagePage: some View {
         VStack(spacing: 20) {
             Spacer(minLength: 12)
-            BlazedBrandArtwork(size: 104)
+            AppLogo(size: 72)
             VStack(spacing: 8) {
                 Text(language.text("onboarding.language_title"))
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                 Text(language.text("onboarding.language_subtitle"))
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
             }
@@ -114,10 +103,10 @@ struct OnboardingView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(option.displayName)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                Text(languageNativeName(for: option))
+                                    .foregroundStyle(.primary)
+                                Text(languageCodeLabel(for: option))
                                     .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.64))
+                                    .foregroundStyle(.secondary)
                             }
                             Spacer()
                             if languageCode == option.rawValue {
@@ -134,18 +123,18 @@ struct OnboardingView: View {
                         .padding(.vertical, 14)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color.black.opacity(0.42))
+                                .fill(.ultraThinMaterial)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppTheme.glow.opacity(languageCode == option.rawValue ? 0.16 : 0.06))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(languageCode == option.rawValue ? AppTheme.glow : Color.white.opacity(0.08), lineWidth: 1)
+                                        .fill(AppTheme.glass)
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(languageCode == option.rawValue ? AppTheme.accent : AppTheme.edge.opacity(0.45), lineWidth: 1)
+                                        }
                                 )
                         )
                     }
-                    .buttonStyle(BlazePulseButtonStyle())
+                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 10))
                 }
             }
             .padding(.horizontal, 20)
@@ -154,44 +143,25 @@ struct OnboardingView: View {
     }
 
     private var welcomePage: some View {
-        VStack {
+        VStack(spacing: 18) {
             Spacer(minLength: 10)
-            VStack(spacing: 18) {
-                BlazedBrandArtwork(size: 104)
-                VStack(spacing: 10) {
-                    Text(language.text("onboarding.welcome_title"))
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                    Text(language.text("onboarding.welcome_message"))
-                        .font(.body)
-                        .foregroundStyle(.white.opacity(0.72))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                }
-                Label(language.text("onboarding.welcome_badge"), systemImage: "checkmark.seal.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(AppTheme.glow)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.black.opacity(0.32), in: Capsule())
-                    .overlay(Capsule().stroke(AppTheme.glow.opacity(0.38), lineWidth: 1))
+            AppLogo(size: 96)
+            VStack(spacing: 10) {
+                Text(language.text("onboarding.welcome_title"))
+                    .font(.title2.weight(.bold))
+                    .multilineTextAlignment(.center)
+                Text(language.text("onboarding.welcome_message"))
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 26)
-            .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Color.black.opacity(0.42))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(AppTheme.glow.opacity(0.09))
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .stroke(AppTheme.glow.opacity(0.42), lineWidth: 1)
-            )
-            .padding(.horizontal, 20)
+            Label(language.text("onboarding.welcome_badge"), systemImage: "checkmark.seal.fill")
+                 .font(.footnote.weight(.semibold))
+                 .foregroundStyle(AppTheme.accent)
+                 .padding(.horizontal, 14)
+                 .padding(.vertical, 8)
+                 .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Spacer(minLength: 10)
         }
     }
@@ -201,12 +171,11 @@ struct OnboardingView: View {
             Spacer(minLength: 8)
              ZStack {
                  RoundedRectangle(cornerRadius: 18, style: .continuous)
-                     .fill(Color.black.opacity(0.38))
+                     .fill(Color(uiColor: .secondarySystemBackground))
                      .overlay(
-                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                             .fill(AppTheme.glow.opacity(0.12))
+                         RoundedRectangle(cornerRadius: 10, style: .continuous)
+                             .stroke(AppTheme.accent.opacity(0.3), lineWidth: 1)
                      )
-                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(AppTheme.glow.opacity(0.4), lineWidth: 1))
                      .frame(width: 72, height: 72)
                  Image(systemName: "iphone.gen2")
                      .font(.system(size: 30, weight: .medium))
@@ -215,11 +184,10 @@ struct OnboardingView: View {
             VStack(spacing: 8) {
                 Text(language.text("onboarding.versions_title"))
                     .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                 Text(language.text("onboarding.versions_subtitle"))
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 22)
             }
@@ -239,7 +207,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 20)
             Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.64))
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             Spacer(minLength: 8)
@@ -251,25 +219,23 @@ struct OnboardingView: View {
             Spacer(minLength: 8)
              ZStack {
                  RoundedRectangle(cornerRadius: 10, style: .continuous)
-                     .fill(Color.black.opacity(0.38))
+                     .fill(Color(uiColor: .secondarySystemBackground))
                      .overlay(
                          RoundedRectangle(cornerRadius: 10, style: .continuous)
-                             .fill(AppTheme.glow.opacity(0.12))
+                             .stroke(Color.orange.opacity(0.4), lineWidth: 1)
                      )
-                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(AppTheme.glow.opacity(0.4), lineWidth: 1))
                      .frame(width: 72, height: 72)
                  Image(systemName: "exclamationmark.shield.fill")
                      .font(.system(size: 30, weight: .medium))
-                    .foregroundStyle(AppTheme.glow)
+                    .foregroundStyle(.orange)
             }
             VStack(spacing: 8) {
                 Text(language.text("onboarding.install_title"))
                     .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                 Text(language.text("onboarding.install_message"))
                     .font(.body)
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 22)
             }
@@ -278,16 +244,11 @@ struct OnboardingView: View {
                 installBullet(icon: "xmark.octagon.fill", text: language.text("onboarding.install_bad"), color: .red)
             }
             .padding(14)
-             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.black.opacity(0.40))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(AppTheme.glow.opacity(0.09)))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(AppTheme.glow.opacity(0.32), lineWidth: 1))
-             )
+             .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.horizontal, 20)
             Text(language.text("onboarding.install_footer"))
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.64))
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             Spacer(minLength: 8)
@@ -297,17 +258,12 @@ struct OnboardingView: View {
     private func versionRow(icon: String, title: String, value: String, color: Color) -> some View {
         HStack {
             Image(systemName: icon).foregroundStyle(color)
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Text(title).font(.subheadline.weight(.semibold))
             Spacer()
-            Text(value).font(.subheadline.monospaced()).foregroundStyle(.white.opacity(0.64))
+            Text(value).font(.subheadline.monospaced()).foregroundStyle(.secondary)
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.black.opacity(0.40))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(AppTheme.glow.opacity(0.08)))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(AppTheme.glow.opacity(0.32), lineWidth: 1))
-        )
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func installBullet(icon: String, text: String, color: Color) -> some View {
@@ -317,8 +273,18 @@ struct OnboardingView: View {
                 .font(.body.weight(.semibold))
             Text(text)
                 .font(.subheadline)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func languageCodeLabel(for option: AppLanguage) -> String {
+        switch option {
+        case .english: return "EN"
+        case .vietnamese: return "VI"
+        case .simplifiedChinese: return "ZH"
+        case .portuguese: return "PT-BR"
+        case .spanish: return "ES"
         }
     }
 
@@ -334,7 +300,7 @@ struct OnboardingView: View {
                         Label(language.text("common.back"), systemImage: "chevron.left")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(BlazeButtonStyle())
+                    .buttonStyle(.bordered)
                     .controlSize(.large)
                 }
 
@@ -357,7 +323,7 @@ struct OnboardingView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(BlazeButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             }
             .padding(.horizontal, 20)
@@ -365,16 +331,12 @@ struct OnboardingView: View {
             if step == .language {
                 Text(language.text("onboarding.language_hint"))
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 16)
-        .background(Color.black.opacity(0.34))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(AppTheme.glow.opacity(0.24))
-                .frame(height: 1)
-        }
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .top) { Rectangle().fill(AppTheme.edge).frame(height: 0.7) }
     }
 }
 

@@ -45,6 +45,7 @@ struct PatchProjectsView: View {
                     .padding(.vertical, 14)
                 }
             }
+            .background(NeonBackdrop())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -108,12 +109,14 @@ struct PatchProjectsView: View {
             .sheet(item: $store.passwordRequest, onDismiss: store.cancelUnlock) { _ in
                 PatchUnlockView(store: store)
             }
-            .alert(item: $store.alert) { alert in
-                Alert(
-                    title: Text(language.text(alert.titleKey)),
-                    message: Text(alert.message(language: language)),
-                    dismissButton: .default(Text(language.text("common.ok")))
-                )
+            .overlay {
+                if let alert = store.alert {
+                    PatchOperationDialog(alert: alert) {
+                        store.alert = nil
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .zIndex(10)
+                }
             }
             .onAppear(perform: consumeExternalImport)
             .onChange(of: draftCoordinator.importRequest?.id) { _ in
@@ -134,7 +137,7 @@ struct PatchProjectsView: View {
             Button { store.requestUnlock(for: item) } label: {
                 PatchProjectTile(item: item, language: language)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
             .contextMenu { deleteButton(for: item) }
         } else {
             NavigationLink {
@@ -142,6 +145,7 @@ struct PatchProjectsView: View {
             } label: {
                 PatchProjectTile(item: item, language: language)
             }
+            .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
             .contextMenu { deleteButton(for: item) }
         }
     }
@@ -212,12 +216,7 @@ private struct PatchProjectTile: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
-        }
+        .redGlassPanel(radius: 14)
         .aspectRatio(1, contentMode: .fit)
     }
 }
@@ -395,6 +394,9 @@ struct PatchProjectDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(NeonBackdrop())
+        .tint(AppTheme.accent)
         .overlay {
             if isWorking {
                 GeometryReader { geometry in

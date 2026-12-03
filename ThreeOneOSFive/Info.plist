@@ -20,8 +20,6 @@
     <string>1.1.1</string>
     <key>CFBundleVersion</key>
     <string>7</string>
-    <key>LicenseAPIBaseURL</key>
-    <string>https://blazedx-license-api.onrender.com</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>

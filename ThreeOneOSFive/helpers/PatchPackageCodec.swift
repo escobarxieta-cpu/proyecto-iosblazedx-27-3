@@ -7,8 +7,6 @@ enum PatchPackageCodec {
     private static let magic = Data("3105PATCH\0".utf8)
     static let latestSchemaVersion = 2
     private static let minimumSchemaVersion = 1
-    // Keep writing schema 2, but accept compatible public bundles shipped as schema 9.
-    private static let maximumReadableSchemaVersion = 9
 
     private struct Envelope: Codable {
         let schemaVersion: Int
@@ -253,23 +251,11 @@ enum PatchPackageCodec {
         else {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
-        let payloadData: Data
-        do {
-            payloadData = try open(
-                envelope.encryptedPayload,
-                key: contentKey,
-                aad: payloadAAD(for: envelope.packageID, version: envelope.schemaVersion)
-            )
-        } catch {
-            // Early bundled AIM packages were generated with the UUID in
-            // lowercase. Keep accepting them while new packages continue to
-            // use the current AAD format.
-            payloadData = try open(
-                envelope.encryptedPayload,
-                key: contentKey,
-                aad: legacyPayloadAAD(for: envelope.packageID, version: envelope.schemaVersion)
-            )
-        }
+        let payloadData = try open(
+            envelope.encryptedPayload,
+            key: contentKey,
+            aad: payloadAAD(for: envelope.packageID, version: envelope.schemaVersion)
+        )
         let decoder = PropertyListDecoder()
         let payload = try decoder.decode(Payload.self, from: payloadData)
         guard payload.project.id == envelope.packageID else {
@@ -281,9 +267,7 @@ enum PatchPackageCodec {
         }
         for rule in payload.project.rules {
             let actual = Data(SHA256.hash(data: rule.replacementData))
-            let digest = payload.replacementDigests[rule.id.uuidString]
-                ?? payload.replacementDigests[rule.id.uuidString.lowercased()]
-            guard digest == actual else {
+            guard payload.replacementDigests[rule.id.uuidString] == actual else {
                 throw PatchPackageError.invalidPasswordOrCorruptedPackage
             }
         }
@@ -362,7 +346,7 @@ enum PatchPackageCodec {
         } catch {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
-        guard (minimumSchemaVersion...maximumReadableSchemaVersion).contains(envelope.schemaVersion) else {
+        guard (minimumSchemaVersion...latestSchemaVersion).contains(envelope.schemaVersion) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard envelope.keyFingerprint.count == 32,
@@ -475,9 +459,5 @@ enum PatchPackageCodec {
 
     private static func payloadAAD(for packageID: UUID, version: Int) -> Data {
         Data("3105PATCH/v\(version)/payload/\(packageID.uuidString)".utf8)
-    }
-
-    private static func legacyPayloadAAD(for packageID: UUID, version: Int) -> Data {
-        Data("3105PATCH/v\(version)/payload/\(packageID.uuidString.lowercased())".utf8)
     }
 }

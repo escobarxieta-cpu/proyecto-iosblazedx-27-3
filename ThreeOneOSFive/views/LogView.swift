@@ -9,7 +9,7 @@ struct LogView: View {
 
     private var shareText: String {
         var lines: [String] = []
-        lines.append("Support Patch Log")
+        lines.append("EXTERNAL BLAZED X Log")
         lines.append("iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) — \(AppInfo.machineName)")
         lines.append("Generated: \(Date())")
         lines.append("")
@@ -19,69 +19,82 @@ struct LogView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                BlazedInterfaceBackground()
+            Group {
+                if appLog.entries.isEmpty {
+                    VStack(spacing: 14) {
+                        AppRowIcon(systemName: "apple.terminal.fill", tint: AppTheme.accent)
+                        Text(language.text("logs.empty_title"))
+                            .font(.title3.bold())
+                        Text(language.text("logs.empty_message"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(32)
+                    .settingsOptionCardContent()
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(spacing: 10) {
+                                    AppRowIcon(systemName: "apple.terminal.fill", tint: AppTheme.accent)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(language.text("logs.title"))
+                                            .font(.subheadline.weight(.semibold))
+                                        Text(language.text("logs.entry_count", Int64(appLog.entries.count)))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .settingsOptionCardContent()
 
-                Group {
-                    if appLog.entries.isEmpty {
-                        VStack(spacing: 14) {
-                            Image(systemName: "apple.terminal")
-                                .font(.system(size: AppTheme.emptyIconSize, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Text(language.text("logs.empty_title"))
-                                .font(.title3.bold())
-                            Text(language.text("logs.empty_message"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(32)
-                    } else {
-                        ScrollViewReader { proxy in
-                            ScrollView {
-                                LazyVStack(alignment: .leading, spacing: 0) {
+                                LazyVStack(alignment: .leading, spacing: 8) {
                                     ForEach(Array(appLog.entries.enumerated()), id: \.offset) { index, entry in
-                                        VStack(spacing: 0) {
+                                        HStack(alignment: .top, spacing: 10) {
+                                            AppRowIcon(systemName: "terminal.fill", tint: AppTheme.accent, symbolSize: 13, frameSize: 24)
                                             Text(entry)
                                                 .font(.system(.caption, design: .monospaced))
-                                                .foregroundStyle(.white)
+                                                .foregroundStyle(.primary)
                                                 .textSelection(.enabled)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                                .padding(.vertical, 11)
-
-                                            if index < appLog.entries.count - 1 {
-                                                Divider()
-                                                    .background(AppTheme.accent.opacity(0.35))
-                                            }
                                         }
+                                        .settingsOptionCardContent()
                                         .id(index)
                                         .accessibilityLabel(language.text("accessibility.log_entry", Int64(index + 1), entry))
                                     }
                                 }
-                                .padding(AppTheme.pageInset)
-                                .background(Color.black.opacity(0.22))
                             }
-                            .onChange(of: appLog.entries.count) { count in
-                                guard count > 0 else { return }
-                                if reduceMotion {
+                            .padding(AppTheme.pageInset)
+                        }
+                        .onChange(of: appLog.entries.count) { count in
+                            guard count > 0 else { return }
+                            if reduceMotion {
+                                proxy.scrollTo(count - 1, anchor: .bottom)
+                            } else {
+                                withAnimation(.easeOut(duration: 0.2)) {
                                     proxy.scrollTo(count - 1, anchor: .bottom)
-                                } else {
-                                    withAnimation(.easeOut(duration: 0.2)) {
-                                        proxy.scrollTo(count - 1, anchor: .bottom)
-                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            .background {
+                ZStack {
+                    NeonBackdrop()
+                    FallingRedParticlesBackdrop()
+                }
+            }
+            .tint(AppTheme.accent)
             .navigationTitle(language.text("logs.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(language.text("logs.clear"), role: .destructive) { appLog.entries.removeAll() }
+                        .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
                         .disabled(appLog.entries.isEmpty)
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -92,21 +105,20 @@ struct LogView: View {
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AppTheme.accent)
+                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
                     .disabled(appLog.entries.isEmpty)
                     .accessibilityLabel(language.text("logs.copy"))
 
                     ShareLink(item: shareText) {
                         Image(systemName: "square.and.arrow.up")
                     }
+                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
                     .disabled(appLog.entries.isEmpty)
                     .accessibilityLabel(language.text("logs.share"))
 
                     Button(language.text("common.done")) { dismiss() }
                         .fontWeight(.semibold)
-                        .buttonStyle(.borderedProminent)
-                        .tint(AppTheme.accent)
+                        .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
                 }
             }
         }

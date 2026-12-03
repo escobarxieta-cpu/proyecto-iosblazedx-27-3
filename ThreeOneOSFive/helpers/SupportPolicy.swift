@@ -107,16 +107,10 @@ enum ExploitSupportPolicy {
         .init(26, 7, builds: ["23H24"]),
 
         .init(27, 0, builds: verifiedIOS27BetaBuilds.map { $0.build } + ["24A435", "24A437"]),
-        .init(27, 2, builds: ["24B5084k", "24B5089g"])
+        .init(27, 2, builds: ["24B5084k", "24B5089g"]),
+        .init(27, 2, 1, builds: ["24B156", "24B91034"]),
+        .init(27, 3, builds: ["24C5037i"])
     ]
-
-    // Shown in Settings as requested; these builds are not added to the runtime support allowlist.
-    static var settingsDisplayVersions: [VerifiedVersion] {
-        verifiedVersions + [
-            .init(27, 2, 1, builds: ["24B156", "24B91034"]),
-            .init(27, 3, builds: ["24C5037i"])
-        ]
-    }
 
     static func iOS27BetaNumber(for build: String) -> Int? {
         verifiedIOS27BetaBuilds.first { $0.build == build }?.beta
@@ -128,25 +122,54 @@ enum ExploitSupportPolicy {
         return major == 17 || major == 18
     }
 
+    /// iOS 18.7.2–18.7.10 has no on-device pairing. Import a file and use LocalDev.
+    static func usesImportedPairing(major: Int, minor: Int, patch: Int) -> Bool {
+        major == 18 && minor == 7 && (2...10).contains(patch)
+    }
+
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        verifiedVersions.contains {
+        if usesImportedPairing(major: major, minor: minor, patch: patch) {
+            return true
+        }
+        if coversIOS27Through221(major: major, minor: minor, patch: patch) {
+            return true
+        }
+        return verifiedVersions.contains {
             $0.major == major && $0.minor == minor && $0.patch == patch && $0.builds.contains(build)
         }
+    }
+
+    /// Any build from iOS 27.0 through 27.2.1, not only the builds listed below.
+    static func coversIOS27Through221(major: Int, minor: Int, patch: Int) -> Bool {
+        guard major == 27, minor >= 0, patch >= 0 else { return false }
+        if minor < 2 { return true }
+        return minor == 2 && patch <= 1
     }
 
     static func requiresPairingTunnel(major: Int, minor: Int, patch: Int, build: String) -> Bool {
         if major >= 27 {
             return true
         }
+        return usesImportedPairing(major: major, minor: minor, patch: patch)
+    }
 
-        return major == 18
-            && minor == 7
-            && (2...10).contains(patch)
-            && isSupported(major: major, minor: minor, patch: patch, build: build)
+    /// iOS 26.0–26.7.2 and iOS 27.0–27.2.1 read containers with worse_query.
+    static func usesWorseQuery(major: Int, minor: Int, patch: Int, build: String) -> Bool {
+        if major == 26 {
+            return minor < 7 || (minor == 7 && patch <= 2)
+        }
+        if major == 27 {
+            if minor < 2 || (minor == 2 && patch <= 1) { return true }
+            return minor == 3 && patch == 0 && build == "24C5037i"
+        }
+        return false
     }
 
     static func isKernelExploitSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
         guard isSupported(major: major, minor: minor, patch: patch, build: build) else { return false }
+        if usesImportedPairing(major: major, minor: minor, patch: patch) {
+            return false
+        }
 
         if supportsKernelExploit(major: major, minor: minor, patch: patch) {
             return true

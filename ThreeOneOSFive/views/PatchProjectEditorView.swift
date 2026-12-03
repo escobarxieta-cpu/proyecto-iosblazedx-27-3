@@ -134,6 +134,9 @@ struct PatchProjectEditorView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(NeonBackdrop())
+            .tint(AppTheme.accent)
             .navigationTitle(language.text(existingProject == nil ? "patch.new" : "patch.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

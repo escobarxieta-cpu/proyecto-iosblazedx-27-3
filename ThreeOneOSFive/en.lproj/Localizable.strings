@@ -40,7 +40,6 @@
 "freefire.aim_chest" = "Aim Chest";
 "freefire.aim_body" = "Aim Body";
 "freefire.aim_drag" = "Aim Drag";
-"freefire.aim_magic" = "Aim Magic";
 "freefire.aim_head" = "Aim Head";
 "freefire.unlock_fps_144" = "Unlock FPS 144";
 "freefire.gojo" = "Mod Skin Gojo";
@@ -66,9 +65,9 @@
 "onboarding.language_title" = "Choose your language";
 "onboarding.language_subtitle" = "You can change this later in Settings.";
 "onboarding.language_hint" = "Select a language to continue.";
-"onboarding.welcome_title" = "Welcome to Support Patch";
-"onboarding.welcome_message" = "Developed by Hole30601";
-"onboarding.welcome_badge" = "Official Support Patch identity";
+"onboarding.welcome_title" = "Welcome By EXTERNAL BLAZED X PREMIUN";
+"onboarding.welcome_message" = "Developer By blazed_x";
+"onboarding.welcome_badge" = "External independent project identity";
 "onboarding.versions_title" = "Supported iOS versions";
 "onboarding.versions_subtitle" = "Support Patch allows only the exact build IDs listed in Settings.";
 "onboarding.versions_footer" = "This device: iOS %@ (%@)";
@@ -307,7 +306,7 @@
 "settings.exploit_compatibility" = "Exploit compatibility";
 "settings.exploit_unverified" = "Unverified";
 "settings.current_version" = "Current version";
-"settings.verified_versions" = "Listed iOS builds";
+"settings.verified_versions" = "Verified versions";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";
@@ -325,15 +324,6 @@
 "settings.sandbox_token" = "Sandbox Token";
 "settings.generate_token" = "Generate Token";
 "settings.token_footer" = "Available after exploit access succeeds.";
-"settings.credits" = "Credits";
-"settings.social_media" = "Social media";
-"social.github_role" = "Telegram Hole30601";
-"social.iosvn_role" = "Cheat Community";
-"credit.yangjiii" = "Hole30601";
-"credit.forcequit" = "bad_query exploit";
-"credit.filzaslop" = "FilzaSlop — MHA-C2 and app discovery";
-"credit.pocket_poster" = "Pocket Poster, Nugget & .tendies format";
-"credit.sandbox_escape" = "FilzaSlop sandbox escape foundation";
 "credit.seo" = "kexploit_opa334 port";
 
 "gestalt.title" = "Gestalt Editor";
@@ -598,3 +588,8 @@
 "wallpaper.error.install" = "Installation failed and any descriptors added during this attempt were rolled back.";
 "wallpaper.error.restore" = "Support Patch could not safely remove every descriptor from this installation.";
 "wallpaper.error.unknown" = "An unexpected error occurred. Review Session Logs for details.";
+
+"dashboard.device_status" = "Device Status";
+"settings.logs_section" = "Session Logs";
+"settings.open_logs" = "Open Logs";
+"logs.entry_count" = "%lld entries";

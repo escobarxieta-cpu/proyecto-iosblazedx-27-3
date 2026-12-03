@@ -483,12 +483,16 @@ struct CleanerView: View {
                         ContainerPresentationPolicy.shouldShow(bundleID: $0)
                     },
                     activateContainer: { application in
-                    var activationError: NSString?
+                        if ContainerStore.isApplicationContainerPath(application.containerPath) {
+                            _ = ContainerStore.grantContainerAccess(application.containerPath)
+                            return application.containerPath
+                        }
+                        var activationError: NSString?
                         return MCMActivateContainerPath(
-                        2,
+                            2,
                             application.bundleID,
-                        false,
-                        &activationError
+                            false,
+                            &activationError
                         )
                     },
                     isValidContainerPath: ContainerStore.isApplicationContainerPath,
@@ -514,6 +518,22 @@ struct CleanerView: View {
                     )
                 }
                 publish()
+            }
+
+            let catalogApps = ContainerStore.installedAppsFromCatalog()
+            if !catalogApps.isEmpty {
+                log("cleaner: catalog apps=\(catalogApps.count); skipping MHA candidate scan")
+                scanNewApps(catalogApps)
+                publish(force: true)
+                DispatchQueue.main.async {
+                    guard scanID == requestID else { return }
+                    isScanning = false
+                    log(
+                        "cleaner: scan complete bundles=\(processedCount) " +
+                            "reclaimableApps=\(discoveredRecords.count)"
+                    )
+                }
+                return
             }
 
             let apiApps = ContainerStore.installedAppsFromAPI()

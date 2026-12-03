@@ -65,9 +65,9 @@
 "onboarding.language_title" = "选择语言";
 "onboarding.language_subtitle" = "之后可在设置中更改。";
 "onboarding.language_hint" = "选择一种语言以继续。";
-"onboarding.welcome_title" = "欢迎使用 Support Patch";
-"onboarding.welcome_message" = "由 Hole30601 开发";
-"onboarding.welcome_badge" = "官方 Support Patch 标识";
+"onboarding.welcome_title" = "Welcome By EXTERNAL BLAZED X PREMIUN";
+"onboarding.welcome_message" = "Developer By blazed_x";
+"onboarding.welcome_badge" = "External 独立项目标识";
 "onboarding.versions_title" = "支持的 iOS 版本";
 "onboarding.versions_subtitle" = "Support Patch 仅允许设置中列出的精确 build 标识。";
 "onboarding.versions_footer" = "本设备：iOS %@（%@）";
@@ -306,7 +306,7 @@
 "settings.exploit_compatibility" = "Exploit 兼容性";
 "settings.exploit_unverified" = "尚未验证";
 "settings.current_version" = "当前版本";
-"settings.verified_versions" = "已列出的 iOS 版本和构建号";
+"settings.verified_versions" = "已验证版本";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "开发者 Beta %lld · %@";
 "settings.developer_public_beta_build" = "开发者 Beta %lld / 公开 Beta %lld · %@";
@@ -324,15 +324,6 @@
 "settings.sandbox_token" = "沙盒令牌";
 "settings.generate_token" = "生成令牌";
 "settings.token_footer" = "成功获得漏洞利用权限后可用。";
-"settings.credits" = "致谢";
-"settings.social_media" = "社交媒体";
-"social.github_role" = "Support Patch 源代码";
-"social.iosvn_role" = "Cheat 社区";
-"credit.yangjiii" = "Hole30601";
-"credit.forcequit" = "bad_query 漏洞利用";
-"credit.filzaslop" = "FilzaSlop — MHA-C2 与应用发现";
-"credit.pocket_poster" = "Pocket Poster、Nugget 与 .tendies 格式";
-"credit.sandbox_escape" = "FilzaSlop 沙盒逃逸基础";
 "credit.seo" = "kexploit_opa334 移植";
 
 "gestalt.title" = "Gestalt 编辑器";
@@ -592,3 +583,8 @@
 "wallpaper.error.install" = "安装失败，本次尝试添加的描述符已回滚。";
 "wallpaper.error.restore" = "Support Patch 无法安全移除此安装中的全部描述符。";
 "wallpaper.error.unknown" = "发生意外错误。请查看会话日志了解详情。";
+
+"dashboard.device_status" = "设备状态";
+"settings.logs_section" = "会话日志";
+"settings.open_logs" = "打开日志";
+"logs.entry_count" = "%lld 条";

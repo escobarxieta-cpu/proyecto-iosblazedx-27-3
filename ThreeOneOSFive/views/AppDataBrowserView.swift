@@ -48,7 +48,7 @@ struct AppDataBrowserView: View {
                     FilesTabToolbarButton(session: $tabSession)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { reload() } label: {
+                    Button { reload(refreshLaunchServices: true) } label: {
                         if isResolving {
                             ProgressView()
                         } else {
@@ -241,7 +241,7 @@ struct AppDataBrowserView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding()
-            Button(language.text("browser.retry")) { reload() }
+            Button(language.text("browser.retry")) { reload(refreshLaunchServices: true) }
                 .buttonStyle(.borderedProminent)
         }
         .padding()
@@ -263,12 +263,64 @@ struct AppDataBrowserView: View {
         .padding()
     }
 
-    private func reload() {
+    private func publish(_ found: [InstalledApp]) -> [InstalledApp] {
+        found
+            .filter {
+                ContainerPresentationPolicy.shouldShow(bundleID: $0.bundleID)
+                    && !$0.containerPath.isEmpty
+            }
+            .sorted {
+                $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+            }
+    }
+
+    /// Fast path matches 3106: paint the LaunchServices catalog immediately.
+    /// Filesystem / MHA scans run only when that database cannot be read.
+    /// Opening one row still grants just that container inside FileBrowserView.
+    private func reload(refreshLaunchServices: Bool = false) {
+        if refreshLaunchServices {
+            ContainerStore.refreshLaunchServicesSnapshot()
+        }
         isLoading = true
         isResolving = true
         errorMessage = nil
         let emptyMessage = language.text("browser.empty")
+        let reloadStarted = CFAbsoluteTimeGetCurrent()
+
+        let cached = publish(ContainerStore.installedAppsFromCachedCatalog())
+        if !cached.isEmpty {
+            apps = cached
+            isLoading = false
+            log(
+                "browser: catalog cache published \(cached.count) apps " +
+                    "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - reloadStarted))s"
+            )
+        }
+
         DispatchQueue.global(qos: .userInitiated).async {
+            if !cached.isEmpty && !refreshLaunchServices {
+                DispatchQueue.main.async {
+                    isLoading = false
+                    isResolving = false
+                }
+                return
+            }
+
+            let catalogApps = publish(ContainerStore.installedAppsFromCatalog())
+            if !catalogApps.isEmpty {
+                DispatchQueue.main.async {
+                    apps = catalogApps
+                    isLoading = false
+                    isResolving = false
+                    log(
+                        "browser: catalog ready apps=\(catalogApps.count) " +
+                            "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - reloadStarted))s"
+                    )
+                }
+                return
+            }
+
+            log("browser: LaunchServices catalog unavailable; falling back to container scan")
             let bundleMetadata = ContainerStore.applicationBundleMetadataCatalog()
             let apiApps = ContainerStore.applyingBundleMetadata(
                 to: ContainerStore.installedAppsFromAPI(),

@@ -39,7 +39,16 @@ enum ContainerStore {
     static let appDataRoot = "/var/mobile/Containers/Data/Application"
     static let systemDataRoot = "/var/mobile/Containers/Data/System"
     private static var shouldUseBadQuery: Bool {
-        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+        !shouldUseWorseQuery && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+    }
+    static var shouldUseWorseQuery: Bool {
+        let v = AppInfo.versionTuple
+        return ExploitSupportPolicy.usesWorseQuery(
+            major: v.major,
+            minor: v.minor,
+            patch: v.patch,
+            build: AppInfo.osBuild
+        )
     }
     private static let applicationBundleRoots: [(path: String, nested: Bool)] = [
         ("/var/containers/Bundle/Application", true),
@@ -65,6 +74,27 @@ enum ContainerStore {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }
+        // One database read names the container. Do not grant every UUID
+        // looking for a single bundle id.
+        if let mapped = applicationContainerPathFromLaunchServices(bundleID),
+           isApplicationContainerPath(mapped) {
+            log("patch: LaunchServices store resolved \(bundleID) -> \(mapped)")
+            return mapped
+        }
+        if shouldUseWorseQuery {
+            if let indexed = indexedContainerPath(bundleID: bundleID) {
+                log("patch: container index resolved \(bundleID) -> \(indexed)")
+                return indexed
+            }
+            // Erosion never grants the Application root. The kernel refuses
+            // a token for that directory (-6). Grant each UUID container.
+            if let scanned = resolveAppContainerPathByMetadataScan(bundleID: bundleID) {
+                log("patch: worse_query resolved \(bundleID) -> \(scanned)")
+                return scanned
+            }
+            log("patch: worse_query could not resolve \(bundleID)")
+            return nil
+        }
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path) {
@@ -87,22 +117,47 @@ enum ContainerStore {
 
     static func resolveAppContainerPathByMetadataScan(bundleID: String) -> String? {
         // iOS < 26: kernel R/W is enough, no need to require full sandbox escape
-        if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
+        // iOS >= 26: with worse_query, container scan is possible on-device without kernel exploit
+        if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess(), !shouldUseWorseQuery {
             log("patch: metadata scan skipped — sandbox access not active")
             return nil
         }
-        let dirs = enumerateDirectories(path: appDataRoot)
+        let dirs = shouldUseWorseQuery
+            ? enumerateDirectories(path: appDataRoot)
+            : enumerateDirectoriesWithTraversalGrant(path: appDataRoot)
         guard !dirs.isEmpty else {
             log("patch: metadata scan unavailable — no containers enumerated")
             return nil
         }
-        for dir in dirs {
-            guard UUID(uuidString: (dir as NSString).lastPathComponent) != nil else { continue }
-            guard let metadata = readContainerMetadata(containerPath: dir),
-                  metadata.bundleID == bundleID else { continue }
+        var granted = 0
+        var failed = 0
+        for raw in dirs {
+            guard UUID(uuidString: (raw as NSString).lastPathComponent) != nil else { continue }
+            // fsgetpath and containermanagerd use /private/var. The inode list
+            // strips that prefix, and a token for /var/... does not cover the
+            // real directory, so every xattr read misses.
+            let dir = shouldUseWorseQuery ? ContainerDiscoveryMerger.canonicalPath(raw) : raw
+            if shouldUseWorseQuery {
+                let handle = grantContainerAccess(dir)
+                if handle < 0 {
+                    failed += 1
+                    continue
+                }
+                granted += 1
+                let matched = containerMatches(dir, bundleID: bundleID)
+                worse_query_release(handle)
+                guard matched else { continue }
+            } else {
+                guard let metadata = readContainerMetadata(containerPath: dir),
+                      metadata.bundleID == bundleID else { continue }
+            }
             let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
             guard isApplicationContainerPath(canonical) else { continue }
+            log("patch: matched \(bundleID) granted=\(granted) failed=\(failed)")
             return canonical
+        }
+        if shouldUseWorseQuery {
+            log("patch: no container matched \(bundleID) granted=\(granted) failed=\(failed) listed=\(dirs.count)")
         }
         return nil
     }
@@ -312,6 +367,24 @@ enum ContainerStore {
     }
 
     static func launchServicesStoreIdentifiers() -> [String] {
+        if let snapshot = launchServicesSnapshot(), !snapshot.containerBundleIDs.isEmpty {
+            var identifiers: [String] = []
+            var seenIdentifiers = Set<String>()
+            for bundleID in snapshot.containerBundleIDs.values where seenIdentifiers.insert(bundleID).inserted {
+                guard ContainerBundleCandidateResolver.isValidBundleIdentifier(bundleID),
+                      !bundleID.hasPrefix("group."),
+                      !bundleID.hasPrefix("systemgroup."),
+                      applicationContainerPath(forBundleID: bundleID, snapshot: snapshot) != nil else {
+                    continue
+                }
+                identifiers.append(bundleID)
+            }
+            if !identifiers.isEmpty {
+                log("browser: LaunchServices identifiers=\(identifiers.count) layout=\(snapshot.layoutLabel) (snapshot)")
+                return identifiers
+            }
+        }
+
         var cachePaths: [String] = []
         var seenCachePaths = Set<String>()
 
@@ -365,7 +438,7 @@ enum ContainerStore {
                 ContainerDiscoveryMerger.canonicalPath(cachePath)
             )
             let handle: Int64
-            if hasLease || !shouldUseBadQuery {
+            if hasLease || (!shouldUseBadQuery && !shouldUseWorseQuery) {
                 handle = -1
             } else {
                 handle = grantContainerAccess(cachePath)
@@ -411,11 +484,406 @@ enum ContainerStore {
         return UUID(uuidString: (canonicalPath as NSString).lastPathComponent) != nil
     }
 
+
+    // MARK: LaunchServices catalog
+    //
+    // Same fast path as 3106: parse lsd's CSStore once (LaunchServicesStore,
+    // a Swift port of WQ Files' WQLaunchServices.m, GPL-3.0-or-later) and
+    // keep a compact JSON catalog. Listing apps does not walk or grant
+    // every data container. A grant happens only when one container is opened.
+
+    private struct LaunchServicesStoreCandidate {
+        let url: URL
+        let parentPath: String
+        let modifiedAt: Date
+        let size: Int
+    }
+
+    private static let launchServicesSnapshotLock = NSLock()
+    private static let launchServicesCatalogLock = NSLock()
+    private static var launchServicesSnapshotCache: (signature: String, snapshot: LaunchServicesSnapshot?)?
+    private static var launchServicesActiveCandidate: LaunchServicesStoreCandidate?
+    private static var launchServicesSnapshotMissAt: Date?
+    private static let launchServicesSnapshotMissRetry: TimeInterval = 60
+    private static let launchServicesStorePathKey = "browser.launchServicesStorePath"
+
+    private static var needsContainerGrant: Bool {
+        shouldUseBadQuery || shouldUseWorseQuery
+    }
+
+    private static func releaseContainerGrant(_ handle: Int64) {
+        guard handle > 0 else { return }
+        if shouldUseWorseQuery {
+            worse_query_release(handle)
+        } else {
+            bad_query_release(handle)
+        }
+    }
+
+    /// Drops the in-memory snapshot and the on-disk catalog. The refresh
+    /// button calls this so a rebuilt LaunchServices store is picked up.
+    static func refreshLaunchServicesSnapshot() {
+        launchServicesSnapshotLock.lock()
+        launchServicesSnapshotCache = nil
+        launchServicesActiveCandidate = nil
+        launchServicesSnapshotMissAt = nil
+        launchServicesSnapshotLock.unlock()
+
+        launchServicesCatalogLock.lock()
+        ContainerCatalogCache.clear()
+        UserDefaults.standard.removeObject(forKey: launchServicesStorePathKey)
+        launchServicesCatalogLock.unlock()
+    }
+
+    static func launchServicesSnapshot() -> LaunchServicesSnapshot? {
+        launchServicesSnapshotLock.lock()
+        defer { launchServicesSnapshotLock.unlock() }
+
+        let now = Date()
+        if launchServicesSnapshotCache == nil,
+           let missAt = launchServicesSnapshotMissAt,
+           now.timeIntervalSince(missAt) < launchServicesSnapshotMissRetry {
+            return nil
+        }
+
+        let candidates = launchServicesStoreCandidates()
+        guard let newest = candidates.max(by: { left, right in
+            if left.modifiedAt != right.modifiedAt {
+                return left.modifiedAt < right.modifiedAt
+            }
+            return left.size < right.size
+        }) else {
+            launchServicesSnapshotCache = nil
+            launchServicesActiveCandidate = nil
+            launchServicesSnapshotMissAt = now
+            log("browser: LaunchServices store not found")
+            return nil
+        }
+        launchServicesActiveCandidate = newest
+
+        let signature = "\(newest.url.path)|\(newest.size)|\(newest.modifiedAt.timeIntervalSince1970)"
+        if let cached = launchServicesSnapshotCache, cached.signature == signature {
+            return cached.snapshot
+        }
+
+        let handle = needsContainerGrant ? grantContainerAccess(newest.parentPath) : -1
+        defer { releaseContainerGrant(handle) }
+        guard let data = try? Data(contentsOf: newest.url, options: .mappedIfSafe),
+              data.count <= LaunchServicesStore.maximumStoreBytes else {
+            log("browser: LaunchServices store read failed \(newest.url.lastPathComponent)")
+            launchServicesSnapshotCache = (signature, nil)
+            return nil
+        }
+        guard let snapshot = LaunchServicesStore.parse(data) else {
+            log("browser: LaunchServices store parse failed \(newest.url.lastPathComponent) bytes=\(data.count)")
+            launchServicesSnapshotCache = (signature, nil)
+            return nil
+        }
+
+        launchServicesSnapshotCache = (signature, snapshot)
+        launchServicesSnapshotMissAt = nil
+        log("browser: LaunchServices layout=\(snapshot.layoutLabel) containers=\(snapshot.mappedContainerCount) names=\(snapshot.decodedNameCount) bytes=\(data.count)")
+        return snapshot
+    }
+
+    private static func activeLaunchServicesStoreCandidate() -> LaunchServicesStoreCandidate? {
+        launchServicesSnapshotLock.lock()
+        defer { launchServicesSnapshotLock.unlock() }
+        return launchServicesActiveCandidate
+    }
+
+    private static func launchServicesStoreCandidate(at path: String) -> LaunchServicesStoreCandidate? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let sizeNumber = attributes[.size] as? NSNumber,
+              sizeNumber.intValue >= LaunchServicesStore.minimumStoreBytes,
+              sizeNumber.intValue <= LaunchServicesStore.maximumStoreBytes,
+              let modifiedAt = attributes[.modificationDate] as? Date,
+              let headerHandle = try? FileHandle(forReadingFrom: URL(fileURLWithPath: path)) else {
+            return nil
+        }
+        let magic = (try? headerHandle.read(upToCount: 4)) ?? Data()
+        try? headerHandle.close()
+        guard magic == Data([0x62, 0x64, 0x73, 0x6c]) else { return nil }
+        return LaunchServicesStoreCandidate(
+            url: URL(fileURLWithPath: path),
+            parentPath: (path as NSString).deletingLastPathComponent,
+            modifiedAt: modifiedAt,
+            size: sizeNumber.intValue
+        )
+    }
+
+    /// Stat a previously found store. Grants its parent once so the compact
+    /// catalog can be reused across launches without parsing the database again.
+    private static func rememberedLaunchServicesStoreCandidate() -> LaunchServicesStoreCandidate? {
+        guard let path = UserDefaults.standard.string(forKey: launchServicesStorePathKey) else {
+            return nil
+        }
+        let parent = (path as NSString).deletingLastPathComponent
+        let handle = needsContainerGrant ? grantContainerAccess(parent) : -1
+        defer { releaseContainerGrant(handle) }
+        if let candidate = launchServicesStoreCandidate(at: path) {
+            return candidate
+        }
+        // Grant succeeded and the path is visible, but it is no longer a store.
+        if handle >= 0 || FileManager.default.fileExists(atPath: path) {
+            UserDefaults.standard.removeObject(forKey: launchServicesStorePathKey)
+        }
+        return nil
+    }
+
+    private static func launchServicesStoreCandidates() -> [LaunchServicesStoreCandidate] {
+        if let remembered = rememberedLaunchServicesStoreCandidate() {
+            return [remembered]
+        }
+
+        var candidates: [LaunchServicesStoreCandidate] = []
+        var visited = Set<String>()
+
+        func inspectDirectory(_ rawPath: String) {
+            let directory = ContainerDiscoveryMerger.canonicalPath(rawPath)
+            guard !directory.isEmpty, visited.insert(directory).inserted else { return }
+
+            let handle = needsContainerGrant ? grantContainerAccess(directory) : -1
+            defer { releaseContainerGrant(handle) }
+
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []
+            for name in names where name.hasPrefix("com.apple.LaunchServices-") && name.hasSuffix(".csstore") {
+                let path = (directory as NSString).appendingPathComponent(name)
+                guard let candidate = launchServicesStoreCandidate(at: path) else { continue }
+                candidates.append(candidate)
+            }
+        }
+
+        let daemonRoots = [
+            "/var/mobile/Containers/Data/InternalDaemon",
+            systemDataRoot,
+        ]
+        for root in daemonRoots {
+            var containers = enumerateDirectoriesWithTraversalGrant(path: root)
+            if containers.isEmpty {
+                containers = enumerateDirectories(path: root)
+            }
+            for container in containers {
+                inspectDirectory((container as NSString).appendingPathComponent("Library/Caches"))
+            }
+        }
+        inspectDirectory("/var/db/lsd")
+        inspectDirectory("/var/mobile/Library/Caches")
+
+        if let best = candidates.max(by: { left, right in
+            if left.modifiedAt != right.modifiedAt {
+                return left.modifiedAt < right.modifiedAt
+            }
+            return left.size < right.size
+        }) {
+            UserDefaults.standard.set(best.url.path, forKey: launchServicesStorePathKey)
+        }
+        return candidates
+    }
+
+    /// Cache-only lookup for the first paint. Does not search for the store.
+    static func cachedLaunchServicesCatalog() -> ContainerCatalogSnapshot? {
+        let started = CFAbsoluteTimeGetCurrent()
+        guard let newest = rememberedLaunchServicesStoreCandidate() else { return nil }
+        let signature = "\(newest.url.path)|\(newest.size)|\(newest.modifiedAt.timeIntervalSince1970)|\(AppInfo.osBuild)"
+        let snapshot = ContainerCatalogCache.load(signature: signature)
+        if let snapshot {
+            log(
+                "browser: catalog cache load entries=\(snapshot.entries.count) " +
+                    "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - started))s"
+            )
+        }
+        return snapshot
+    }
+
+    /// Build the app list from lsd's database. No per-container grant.
+    static func launchServicesCatalog() -> ContainerCatalogSnapshot? {
+        launchServicesCatalogLock.lock()
+        defer { launchServicesCatalogLock.unlock() }
+        let started = CFAbsoluteTimeGetCurrent()
+
+        if let remembered = rememberedLaunchServicesStoreCandidate() {
+            let signature = "\(remembered.url.path)|\(remembered.size)|\(remembered.modifiedAt.timeIntervalSince1970)|\(AppInfo.osBuild)"
+            if let cached = ContainerCatalogCache.load(signature: signature) {
+                log(
+                    "browser: catalog cache hit entries=\(cached.entries.count) " +
+                        "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - started))s"
+                )
+                return cached
+            }
+        }
+
+        guard let snapshot = launchServicesSnapshot() else {
+            log("browser: catalog unavailable — LaunchServices store not found")
+            return nil
+        }
+        guard let newest = activeLaunchServicesStoreCandidate() else {
+            log("browser: catalog unavailable — no active LaunchServices store")
+            return nil
+        }
+
+        let signature = "\(newest.url.path)|\(newest.size)|\(newest.modifiedAt.timeIntervalSince1970)|\(AppInfo.osBuild)"
+        if let cached = ContainerCatalogCache.load(signature: signature) {
+            log(
+                "browser: catalog cache hit entries=\(cached.entries.count) " +
+                    "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - started))s"
+            )
+            return cached
+        }
+
+        let catalog = ContainerCatalogBuilder.build(
+            from: snapshot,
+            signature: signature,
+            osBuild: AppInfo.osBuild
+        )
+        guard !catalog.entries.isEmpty else {
+            log("browser: catalog empty — database mapped no app containers")
+            return nil
+        }
+        do {
+            try ContainerCatalogCache.save(catalog)
+            log(
+                "browser: catalog built entries=\(catalog.entries.count) " +
+                    "elapsed=\(String(format: "%.3f", CFAbsoluteTimeGetCurrent() - started))s"
+            )
+        } catch {
+            log("browser: catalog cache write failed error=\(error.localizedDescription)")
+        }
+        return catalog
+    }
+
+    static func installedAppsFromCatalog(
+        _ catalog: ContainerCatalogSnapshot? = nil
+    ) -> [InstalledApp] {
+        guard let catalog = catalog ?? launchServicesCatalog() else { return [] }
+        return apps(from: catalog)
+    }
+
+    static func installedAppsFromCachedCatalog() -> [InstalledApp] {
+        guard let catalog = cachedLaunchServicesCatalog() else { return [] }
+        return apps(from: catalog)
+    }
+
+    private static func apps(from catalog: ContainerCatalogSnapshot) -> [InstalledApp] {
+        catalog.entries.compactMap { entry in
+            guard entry.kind == .application,
+                  isApplicationContainerPath(entry.containerPath),
+                  ContainerBundleCandidateResolver.isValidBundleIdentifier(entry.bundleID),
+                  !entry.bundleID.hasPrefix("group."),
+                  !entry.bundleID.hasPrefix("systemgroup.") else {
+                return nil
+            }
+            return InstalledApp(
+                bundleID: entry.bundleID,
+                name: entry.displayName,
+                containerPath: entry.containerPath,
+                version: "",
+                icon: nil
+            )
+        }
+    }
+
+    private static func applicationContainerPath(
+        forBundleID bundleID: String,
+        snapshot: LaunchServicesSnapshot
+    ) -> String? {
+        snapshot.containerPaths.first {
+            snapshot.containerBundleIDs[$0] == bundleID && isApplicationContainerPath($0)
+        }
+    }
+
+    private static func applicationContainerPathFromLaunchServices(_ bundleID: String) -> String? {
+        guard let snapshot = launchServicesSnapshot() else { return nil }
+        return applicationContainerPath(forBundleID: bundleID, snapshot: snapshot)
+    }
+
     // MARK: Filesystem discovery
+
+    private static let leakLock = NSLock()
+    private static var leakedAppContainers: [String]?
+
+    static var cachedApplicationContainerCount: Int? {
+        leakLock.lock()
+        defer { leakLock.unlock() }
+        guard let leakedAppContainers, !leakedAppContainers.isEmpty else { return nil }
+        return leakedAppContainers.count
+    }
+
+    /// Warms the Data Containers list so the first patch does not have to scan.
+    static func preloadApplicationContainers() -> Int {
+        enumerateDirectories(path: appDataRoot).count
+    }
+
+    /// Containermanager already knows bundle id → path. Asking it is instant.
+    /// The inode walk is only the fallback when that index is empty.
+    private static func indexedApplicationContainers() -> [String] {
+        let map = worse_query_identifier_paths() as? [String: String] ?? [:]
+        var seen = Set<String>()
+        var paths: [String] = []
+        for path in map.values {
+            let canonical = ContainerDiscoveryMerger.canonicalPath(path)
+            guard isApplicationContainerPath(canonical), seen.insert(canonical).inserted else { continue }
+            paths.append(canonical)
+        }
+        return paths
+    }
+
+    private static func indexedContainerPath(bundleID: String) -> String? {
+        let map = worse_query_identifier_paths() as? [String: String] ?? [:]
+        guard let path = map[bundleID] else { return nil }
+        let canonical = ContainerDiscoveryMerger.canonicalPath(path)
+        guard isApplicationContainerPath(canonical) else { return nil }
+        return canonical
+    }
+
+    /// Same listing Erosion uses for Data Containers: pathleak up to a file created just now.
+    /// bad_query_list stops at inode 2_000_000, which misses newer apps such as CapCut and Free Fire.
+    private static func pathleakApplicationContainers() -> [String] {
+        leakLock.lock()
+        defer { leakLock.unlock() }
+        if let leakedAppContainers, !leakedAppContainers.isEmpty {
+            return leakedAppContainers
+        }
+
+        let indexed = indexedApplicationContainers()
+        if !indexed.isEmpty {
+            log("enumerate: container index \(indexed.count) application containers")
+            leakedAppContainers = indexed
+            return indexed
+        }
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(".baseline_\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            try Data("thxforcequit".utf8).write(to: url)
+        } catch {
+            log("enumerate: baseline write failed \(error.localizedDescription)")
+            return []
+        }
+        var info = stat()
+        guard stat(url.path, &info) == 0 else {
+            log("enumerate: baseline stat failed errno=\(errno)")
+            return []
+        }
+        let baseline = UInt64(info.st_ino)
+        log("enumerate: pathleak baseline inode \(baseline)")
+        let leaked = (pathleak(appDataRoot, baseline) as? [String]) ?? []
+        log("enumerate: pathleak \(appDataRoot) -> \(leaked.count) entries")
+        if !leaked.isEmpty {
+            leakedAppContainers = leaked
+        }
+        return leaked
+    }
 
     static func enumerateDirectories(path: String, maxInode: Int64 = 2_000_000) -> [String] {
         let clean = path.hasSuffix("/") ? String(path.dropLast()) : path
         guard clean.hasPrefix("/") else { return [] }
+
+        if shouldUseWorseQuery,
+           ContainerDiscoveryMerger.canonicalPath(clean) == ContainerDiscoveryMerger.canonicalPath(appDataRoot) {
+            let leaked = pathleakApplicationContainers()
+            if !leaked.isEmpty { return leaked }
+        }
 
         if let names = try? FileManager.default.contentsOfDirectory(atPath: clean), !names.isEmpty {
             return names.map { (clean as NSString).appendingPathComponent($0) }
@@ -437,7 +905,11 @@ enum ContainerStore {
     }
 
     static func enumerateDirectoriesWithTraversalGrant(path: String) -> [String] {
-        if !shouldUseBadQuery {
+        // Same as Erosion's isContainer listing: inode walk, no root token.
+        if shouldUseWorseQuery && ContainerDiscoveryMerger.canonicalPath(path) == ContainerDiscoveryMerger.canonicalPath(appDataRoot) {
+            return enumerateDirectories(path: path)
+        }
+        if !shouldUseBadQuery && !shouldUseWorseQuery {
             if let names = try? FileManager.default.contentsOfDirectory(atPath: path), !names.isEmpty {
                 return names.map { (path as NSString).appendingPathComponent($0) }
             }
@@ -458,6 +930,17 @@ enum ContainerStore {
     }
 
     static func readContainerMetadata(containerPath: String) -> ContainerMetadata? {
+        let handle = grantContainerAccess(containerPath)
+        defer {
+            if handle >= 0 { worse_query_release(handle) }
+        }
+
+        var xattrBuf = [UInt8](repeating: 0, count: 512)
+        let xattrLen = xattrBuf.withUnsafeMutableBytes {
+            getxattr(containerPath, "com.apple.containermanager.identifier", $0.baseAddress, 511, 0, 0)
+        }
+        let xattrBID = (xattrLen > 0) ? String(cString: xattrBuf) : nil
+
         let metadataPath = metadataPath(for: containerPath)
 
         var data: Data?
@@ -476,10 +959,13 @@ enum ContainerStore {
 
         guard let validData = data,
               let plist = try? PropertyListSerialization.propertyList(from: validData, options: [], format: nil) as? [String: Any] else {
+            if let xattrBID, !xattrBID.isEmpty {
+                return ContainerMetadata(bundleID: xattrBID, displayName: "")
+            }
             return nil
         }
 
-        let bundleID = plist["MCMMetadataIdentifier"] as? String ?? ""
+        let bundleID = plist["MCMMetadataIdentifier"] as? String ?? xattrBID ?? ""
         var displayName = ""
         if let info = plist["MCMMetadataInfo"] as? [String: Any] {
             displayName = (info["CFBundleDisplayName"] as? String) ?? (info["CFBundleName"] as? String) ?? ""
@@ -493,9 +979,142 @@ enum ContainerStore {
         )
     }
 
+    /// Erosion reads the bundle id from the container xattr after worse_query.
+    /// The path must be the same string passed to worse_query (/private/var/...).
+    private static func containerMatches(_ containerPath: String, bundleID: String) -> Bool {
+            if let bid = bundleIdentifier(at: containerPath), bid == bundleID {
+                return true
+            }
+        let metadataFile = metadataPath(for: containerPath)
+        if metadataIdentifier(at: metadataFile) == bundleID {
+            return true
+        }
+        // Directory token sometimes does not cover the hidden plist. Grant the file.
+        let metaHandle = grantContainerAccess(metadataFile)
+        if metaHandle >= 0 {
+            let matched = metadataIdentifier(at: metadataFile) == bundleID
+            if metaHandle > 0 { worse_query_release(metaHandle) }
+            if matched { return true }
+        }
+        let prefs = (containerPath as NSString).appendingPathComponent("Library/Preferences/\(bundleID).plist")
+        if FileManager.default.fileExists(atPath: prefs) { return true }
+        let state = (containerPath as NSString).appendingPathComponent("Library/Saved Application State/\(bundleID).savedState")
+        if FileManager.default.fileExists(atPath: state) { return true }
+        return false
+    }
+
+    private static func bundleIdentifier(at containerPath: String) -> String? {
+        var buf = [CChar](repeating: 0, count: 512)
+        let len = buf.withUnsafeMutableBytes { raw in
+            getxattr(containerPath, "com.apple.containermanager.identifier", raw.baseAddress, 511, 0, 0)
+        }
+        struct Probe { static var remaining = 2 }
+        if Probe.remaining > 0 {
+            Probe.remaining -= 1
+            let preview = len > 0 ? String(cString: buf) : "-"
+            log("patch: xattr len=\(len) errno=\(errno) bid=\(preview) path=\(containerPath)")
+        }
+        guard len > 0 else {
+            let fd = open(containerPath, O_RDONLY)
+            guard fd >= 0 else { return nil }
+            defer { close(fd) }
+            buf = [CChar](repeating: 0, count: 512)
+            let n = buf.withUnsafeMutableBytes { raw in
+                fgetxattr(fd, "com.apple.containermanager.identifier", raw.baseAddress, 511, 0, 0)
+            }
+            guard n > 0 else { return nil }
+            let bid = String(cString: buf).trimmingCharacters(in: .whitespacesAndNewlines)
+            return bid.isEmpty ? nil : bid
+        }
+        let bid = String(cString: buf).trimmingCharacters(in: .whitespacesAndNewlines)
+        return bid.isEmpty ? nil : bid
+    }
+
+    private static func metadataIdentifier(at metadataFile: String) -> String? {
+        let data = readFileBytes(metadataFile)
+        guard let data,
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+            return nil
+        }
+        let bid = (plist["MCMMetadataIdentifier"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return bid.isEmpty ? nil : bid
+    }
+
+    private static func readFileBytes(_ path: String) -> Data? {
+        if let fd = fopen(path, "r") {
+            var buffer = [UInt8](repeating: 0, count: 65536)
+            var bytes: [UInt8] = []
+            while true {
+                let n = fread(&buffer, 1, buffer.count, fd)
+                if n <= 0 { break }
+                bytes.append(contentsOf: buffer[0..<n])
+            }
+            fclose(fd)
+            if !bytes.isEmpty { return Data(bytes) }
+        }
+        return try? Data(contentsOf: URL(fileURLWithPath: path))
+    }
+
+    /// A consumed handle only counts when this process can actually see the path.
+    /// create_dir can return a token for the App Group symlink instead of the target.
+    private static func extensionIsUsable(_ path: String) -> Bool {
+        if FileManager.default.isReadableFile(atPath: path) { return true }
+        var buf = [CChar](repeating: 0, count: 512)
+        let len = buf.withUnsafeMutableBytes { raw in
+            getxattr(path, "com.apple.containermanager.identifier", raw.baseAddress, 511, 0, 0)
+        }
+        if len > 0 { return true }
+        return FileManager.default.isReadableFile(atPath: metadataPath(for: path))
+    }
+
     static func grantContainerAccess(_ containerPath: String) -> Int64 {
-        guard shouldUseBadQuery else { return -1 }
         let clean = containerPath.hasSuffix("/") ? String(containerPath.dropLast()) : containerPath
+        let version = AppInfo.versionTuple
+
+        // iOS 26.0–26.6.2, iOS 27.0–27.2.1, and iOS 27.3 beta 1: worse_query only.
+        if shouldUseWorseQuery {
+            group = wq.getAppGroup()
+            let appGroup = group
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) == nil {
+                log("worse_query: App Group missing group=\(appGroup)")
+                return -1
+            }
+            let isAppGroup = clean.contains("/Containers/Shared/AppGroup")
+            let altFlags = isAppGroup && version.major == 26
+
+            func attempt(_ path: String, alt: Bool) -> Int64 {
+                var handle = worse_query(path, appGroup, alt, false)
+                if handle == -255 {
+                    handle = worse_query(path, appGroup, alt, true)
+                }
+                if handle >= 0 && !extensionIsUsable(path) {
+                    if handle > 0 { worse_query_release(handle) }
+                    return -7
+                }
+                return handle
+            }
+
+            let privatePath = ContainerDiscoveryMerger.canonicalPath(clean)
+            let candidates = privatePath == clean ? [clean] : [clean, privatePath]
+            var handle: Int64 = -1
+            seek: for path in candidates {
+                for alt in [altFlags, !altFlags] {
+                    handle = attempt(path, alt: alt)
+                    if handle >= 0 { break seek }
+                }
+            }
+            if handle < 0 {
+                struct Budget { static var remaining = 3 }
+                if Budget.remaining > 0 {
+                    Budget.remaining -= 1
+                    log("worse_query: grant failed path=\(clean) handle=\(handle)")
+                }
+            }
+            return handle
+        }
+
+        guard shouldUseBadQuery else { return -1 }
         var pathC = clean.utf8CString.map { Int8($0) }
         return bad_query(&pathC, true, nil, false)
     }

@@ -34,7 +34,6 @@
 "freefire.aim_chest" = "Aim ngực";
 "freefire.aim_body" = "Aim thân";
 "freefire.aim_drag" = "Aim kéo";
-"freefire.aim_magic" = "Aim Magic";
 "freefire.aim_head" = "Aim đầu";
 "freefire.unlock_fps_144" = "Mở khóa FPS 144";
 "freefire.gojo" = "Mod Skin Gojo";
@@ -60,9 +59,9 @@
 "onboarding.language_title" = "Chọn ngôn ngữ";
 "onboarding.language_subtitle" = "Bạn có thể đổi lại trong Cài đặt.";
 "onboarding.language_hint" = "Chọn một ngôn ngữ để tiếp tục.";
-"onboarding.welcome_title" = "Chào Mừng Đến Với Support Patch";
-"onboarding.welcome_message" = "Ứng dụng được phát triển bởi Hole30601";
-"onboarding.welcome_badge" = "Định danh chính thức Support Patch";
+"onboarding.welcome_title" = "Welcome By EXTERNAL BLAZED X PREMIUN";
+"onboarding.welcome_message" = "Developer By blazed_x";
+"onboarding.welcome_badge" = "Dự án độc lập External";
 "onboarding.versions_title" = "Phiên bản iOS được hỗ trợ";
 "onboarding.versions_subtitle" = "Support Patch chỉ cho phép các build chính xác được liệt kê trong Cài đặt.";
 "onboarding.versions_footer" = "Thiết bị này: iOS %@ (%@)";
@@ -301,7 +300,7 @@
 "settings.exploit_compatibility" = "Tương thích exploit";
 "settings.exploit_unverified" = "Chưa xác minh";
 "settings.current_version" = "Phiên bản hiện tại";
-"settings.verified_versions" = "Các build iOS được liệt kê";
+"settings.verified_versions" = "Phiên bản đã xác minh";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";
@@ -319,15 +318,6 @@
 "settings.sandbox_token" = "Token sandbox";
 "settings.generate_token" = "Tạo token";
 "settings.token_footer" = "Khả dụng sau khi exploit cấp quyền thành công.";
-"settings.credits" = "Ghi công";
-"settings.social_media" = "Mạng Xã Hội";
-"social.github_role" = "Telegram Hole30601";
-"social.iosvn_role" = "Cộng Đồng Cheat";
-"credit.yangjiii" = "Hole30601";
-"credit.forcequit" = "Khai thác bad_query";
-"credit.filzaslop" = "FilzaSlop — MHA-C2 và dò dữ liệu ứng dụng";
-"credit.pocket_poster" = "Pocket Poster, Nugget và định dạng .tendies";
-"credit.sandbox_escape" = "Nền tảng sandbox escape của FilzaSlop";
 "credit.seo" = "Bản chuyển kexploit_opa334";
 
 "gestalt.title" = "Trình chỉnh sửa Gestalt";
@@ -592,3 +582,8 @@
 "wallpaper.error.install" = "Cài đặt thất bại và mọi descriptor đã thêm trong lần thử này đã được rollback.";
 "wallpaper.error.restore" = "Support Patch không thể xóa an toàn toàn bộ descriptor của lần cài này.";
 "wallpaper.error.unknown" = "Đã xảy ra lỗi không mong muốn. Hãy kiểm tra Nhật ký phiên để biết chi tiết.";
+
+"dashboard.device_status" = "Trạng thái thiết bị";
+"settings.logs_section" = "Nhật ký phiên";
+"settings.open_logs" = "Mở nhật ký";
+"logs.entry_count" = "%lld mục";

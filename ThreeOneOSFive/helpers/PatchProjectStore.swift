@@ -21,7 +21,8 @@ struct PatchStoreAlert: Identifiable {
 }
 
 enum PatchToggleGroup {
-    case aim
+    case aimMax
+    case aimFreeFire
     case location
     case skin
     case capCut
@@ -42,20 +43,30 @@ enum FreeFireGame: Hashable {
         switch self {
         case .max:
             return [
-                BundledPatch(resourceName: "Pose01", projectName: "Aim Cuello 95", password: nil),
-                BundledPatch(resourceName: "Pose02", projectName: "Aim Pecho 95", password: nil),
-                BundledPatch(resourceName: "Pose03", projectName: "Aim Cabeza 95", password: nil),
-                BundledPatch(resourceName: "Pose04", projectName: "Aim Drag 95", password: nil)
+                BundledPatch(resourceName: "AimNeck", projectName: "Aim Neck", password: "nmkiosvn"),
+                BundledPatch(resourceName: "AimChest", projectName: "Aim Chest", password: "nmkiosvn"),
+                BundledPatch(resourceName: "AimDrag", projectName: "Aim Drag", password: "nmkiosvn"),
+                BundledPatch(resourceName: "AimDau", projectName: "Aim Đầu", password: "nmkiosvn"),
+                BundledPatch(resourceName: "SungTrang", projectName: "Súng Trắng", password: "YaBao"),
+                BundledPatch(resourceName: "ChamDo", projectName: "Chạm Đỏ", password: "YaBao")
             ]
         case .regular:
             return [
-                BundledPatch(resourceName: "Pose05", projectName: "Aim Cuello 95 Free Fire", password: nil),
-                BundledPatch(resourceName: "Pose06", projectName: "Aim Pecho 95 Free Fire", password: nil),
-                BundledPatch(resourceName: "Pose07", projectName: "Aim Cabeza 95 Free Fire", password: nil),
-                BundledPatch(resourceName: "Pose08", projectName: "Aim Drag 95 Free Fire", password: nil)
+                BundledPatch(resourceName: "AimNeckFreeFire", projectName: "Aim Neck Free Fire", password: "james"),
+                BundledPatch(resourceName: "AimBodyFreeFire", projectName: "Aim Body Free Fire", password: "james"),
+                BundledPatch(resourceName: "AimDragFreeFire", projectName: "Aim Drag Free Fire", password: "james"),
+                BundledPatch(resourceName: "AimHeadFreeFire", projectName: "Aim Head Free Fire", password: "YB"),
+                BundledPatch(resourceName: "UnlockFPS144", projectName: "Unlock FPS 144", password: "alpha_fps"),
+                BundledPatch(resourceName: "ChamsHoloTim", projectName: "Chams + Holo tím", password: "james"),
+                BundledPatch(resourceName: "ChamsKhongMau", projectName: "Chams Không màu", password: "@dovietphuog"),
+                BundledPatch(resourceName: "DinhViBlue", projectName: "Định vị blue", password: "james"),
+                BundledPatch(resourceName: "DinhVi", projectName: "Định Vị", password: nil),
+                BundledPatch(resourceName: "ModSkinGojo", projectName: "Mod Skin Gojo", password: "YaBaor")
             ]
         case .capCut:
-            return []
+            return [
+                BundledPatch(resourceName: "capcutpro", projectName: "CapCut Pro", password: "Hoangdz")
+            ]
         }
     }
 }
@@ -74,37 +85,9 @@ final class PatchProjectStore: ObservableObject {
         let existingURL: URL?
     }
 
-    private static let retiredBundledProjectNames: [String] = [
-        "Aim Neck",
-        "Aim Chest",
-        "Aim Body",
-        "Aim Drag",
-        "Aim Magic",
-        "Aim Đầu",
-        "Súng Trắng",
-        "Chạm Đỏ",
-        "Aim Neck Free Fire",
-        "Aim Body Free Fire",
-        "Aim Drag Free Fire",
-        "Aim Head Free Fire",
-        "Aim Magic Free Fire",
-        "Unlock FPS 144",
-        "Chams + Holo tím",
-        "Chams Không màu",
-        "ChamsKhongMau",
-        "Định vị blue",
-        "DinhViBlue",
-        "Định Vị",
-        "Mod Skin Gojo",
-        "CapCut Pro",
-    ]
-
     private var pendingUnlock: PendingUnlock?
 
     init(game: FreeFireGame = .max) {
-        for name in Self.retiredBundledProjectNames {
-            PatchProjectLibrary.removeBundledPackage(named: name)
-        }
         if game == .max {
             PatchProjectLibrary.removeBundledPackage(named: "Free Fire Max")
         } else if game == .regular {
@@ -131,33 +114,6 @@ final class PatchProjectStore: ObservableObject {
 
     func reload() {
         items = PatchProjectLibrary.load()
-    }
-
-    func toggleBundledPatch(_ patch: BundledPatch) {
-        guard !isBusy else { return }
-
-        let item = items.first(where: { $0.project?.name == patch.projectName })
-        let resolvedItem: PatchLibraryItem
-        let shouldEnable: Bool
-        if let item {
-            resolvedItem = item
-            shouldEnable = DevicePatchService.latestReceipt(projectID: item.id) == nil
-        } else {
-            PatchProjectLibrary.installBundledPackageIfNeeded(
-                resourceName: patch.resourceName,
-                projectName: patch.projectName,
-                password: patch.password
-            )
-            reload()
-            guard let loadedItem = items.first(where: { $0.project?.name == patch.projectName }) else {
-                present(.invalidProject)
-                return
-            }
-            resolvedItem = loadedItem
-            shouldEnable = true
-        }
-
-        setEnabled(shouldEnable, for: resolvedItem, group: .aim)
     }
 
     func create(project: PatchProject, password: String?) {
@@ -345,26 +301,8 @@ final class PatchProjectStore: ObservableObject {
 
     func setEnabled(_ enabled: Bool, for item: PatchLibraryItem, group: PatchToggleGroup? = nil) {
         guard !isBusy else { return }
-        if DevicePatchService.requiresPairingTunnel, !LocalDevTunnelProbe.isConnected {
-            present(.pairingTunnelRequired)
-            return
-        }
 
         let resolvedGroup = group ?? Self.group(for: item)
-        // Snapshot the receipts on the main actor before moving the operation to
-        // the worker task. Reading the @Published `items` collection from the
-        // detached task races SwiftUI updates and could leave Aim buttons stuck
-        // in a failed state.
-        let receiptsToRestore: [PatchTransactionReceipt] = resolvedGroup.map { group in
-            items.compactMap { candidate in
-                guard candidate.id != item.id,
-                      Self.group(for: candidate) == group,
-                      let receipt = DevicePatchService.latestReceipt(projectID: candidate.id) else {
-                    return nil
-                }
-                return receipt
-            }
-        } ?? []
 
         if enabled {
             guard let baseProject = item.project else {
@@ -373,8 +311,12 @@ final class PatchProjectStore: ObservableObject {
             }
 
             runOperation(successMessageKey: "patch.applied_message") {
-                for receipt in receiptsToRestore {
-                    try DevicePatchService.restore(receipt: receipt)
+                if let resolvedGroup {
+                    for candidate in self.items where Self.group(for: candidate) == resolvedGroup && candidate.id != item.id {
+                        if let receipt = DevicePatchService.latestReceipt(projectID: candidate.id) {
+                            try DevicePatchService.restore(receipt: receipt)
+                        }
+                    }
                 }
 
                 let project = item.summary.schemaVersion >= 2
@@ -392,13 +334,11 @@ final class PatchProjectStore: ObservableObject {
     private static func group(for item: PatchLibraryItem) -> PatchToggleGroup? {
         let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
         switch name {
-        case "Aim Neck", "Aim Chest", "Aim Body", "Aim Drag", "Aim Magic", "Aim Đầu",
-               "Aim Cuello 95", "Aim Pecho 95", "Aim Cabeza 95", "Aim Drag 95",
-               "Aim Cuello 95 Free Fire", "Aim Pecho 95 Free Fire",
-               "Aim Cabeza 95 Free Fire", "Aim Drag 95 Free Fire",
-               "Aim Neck Free Fire", "Aim Body Free Fire", "Aim Drag Free Fire",
-               "Aim Head Free Fire", "Aim Magic Free Fire", "Unlock FPS 144":
-            return .aim
+        case "Aim Neck", "Aim Chest", "Aim Drag", "Aim Đầu":
+            return .aimMax
+        case "Aim Neck Free Fire", "Aim Body Free Fire", "Aim Drag Free Fire",
+               "Aim Head Free Fire", "Unlock FPS 144":
+            return .aimFreeFire
         case "Súng Trắng", "Chạm Đỏ", "Chams + Holo tím", "Chams Không màu",
              "ChamsKhongMau", "Định vị blue", "DinhViBlue":
             return .location

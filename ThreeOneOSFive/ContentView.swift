@@ -79,6 +79,8 @@ struct ContentView: View {
         switch section {
         case .home:
             DashboardView()
+        case .settings:
+            SettingsView()
         }
     }
 
@@ -125,12 +127,14 @@ private extension AppSection {
     var titleKey: String {
         switch self {
         case .home: return "tab.home"
+        case .settings: return "settings.title"
         }
     }
 
     var systemImage: String {
         switch self {
         case .home: return "house.fill"
+        case .settings: return "gearshape.2.fill"
         }
     }
 }
@@ -139,85 +143,97 @@ private extension AppSection {
 private struct DashboardView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var appState: AppState
-    @State private var showSettings = false
-    @State private var showLogs = false
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 7) {
-                deviceSection
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 12) {
-                    FreeFireGameEntryView(game: .max)
-                    FreeFireGameEntryView(game: .regular)
-                    FreeFireGameEntryView(game: .capCut)
+            ScrollView {
+                VStack(spacing: 10) {
+                    BrandHeaderView(logoSize: 54)
+                        .padding(.horizontal, AppTheme.pageInset)
+                        .padding(.top, 4)
+                    deviceSection
+                    VStack(spacing: 12) {
+                        FreeFireGameEntryView(game: .max)
+                        FreeFireGameEntryView(game: .regular)
+                        FreeFireGameEntryView(game: .capCut)
+                    }
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.vertical, 8)
+            }
+            .background {
+                ZStack {
+                    NeonBackdrop()
+                    FallingRedParticlesBackdrop()
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .tint(AppTheme.accent)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showLogs = true } label: {
-                        Image(systemName: "apple.terminal")
-                    }
-                    .accessibilityLabel(language.text("accessibility.open_logs"))
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel(language.text("accessibility.open_settings"))
-                }
-            }
-            .sheet(isPresented: $showSettings) { SettingsView() }
-            .sheet(isPresented: $showLogs) { LogView() }
         }
     }
 
     private var deviceSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(language.text("common.device"))
-                .font(.headline)
-                .foregroundStyle(.secondary)
-            LabeledContent(language.text("dashboard.hardware_model")) {
-                Text(AppInfo.displayMachineName)
-                    .font(.body.monospaced())
-            }
-            LabeledContent(language.text("settings.ios_version")) {
-                Text("\(AppInfo.osVersion) (\(AppInfo.osBuild))")
-                    .font(.body.monospaced())
-            }
-            HStack {
-                Text(language.text("settings.exploit_compatibility"))
-                Spacer()
-                Text(language.text(appState.isSupported ? "settings.supported" : "settings.unsupported"))
-                    .foregroundStyle(appState.isSupported ? Color.green : Color.red)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(language.text("dashboard.device_status"))
+                .font(.caption.weight(.bold))
+                .foregroundStyle(AppTheme.accentSoft)
+                .textCase(.uppercase)
+
+            DashboardStatusRow(
+                title: language.text("dashboard.hardware_model"),
+                value: AppInfo.displayMachineName,
+                systemImage: "iphone",
+                tint: AppTheme.accent
+            )
+            DashboardStatusRow(
+                title: language.text("settings.ios_version"),
+                value: "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))",
+                systemImage: "info.circle.fill",
+                tint: AppTheme.accent
+            )
+            DashboardStatusRow(
+                title: language.text("settings.exploit_compatibility"),
+                value: language.text(appState.isSupported ? "settings.supported" : "settings.exploit_unverified"),
+                systemImage: appState.isSupported ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
+                tint: appState.isSupported ? .green : .orange
+            )
 
             if appState.kernelExploitApplicable && AppInfo.versionTuple.major < 26 {
-                HStack {
-                    Text(language.text("dashboard.kernel_status"))
-                    Spacer()
-                    if appState.kernelExploitRunning {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text(language.text("dashboard.kernel_running"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Text(language.text(appState.exploitStatus.isSuccess ? "dashboard.kernel_active" : "dashboard.kernel_inactive"))
-                            .foregroundStyle(appState.exploitStatus.isSuccess ? Color.green : Color.secondary)
-                    }
-                }
+                DashboardStatusRow(
+                    title: language.text("dashboard.kernel_status"),
+                    value: language.text(appState.kernelExploitRunning
+                        ? "dashboard.kernel_running"
+                        : (appState.exploitStatus.isSuccess ? "dashboard.kernel_active" : "dashboard.kernel_inactive")),
+                    systemImage: appState.exploitStatus.isSuccess ? "bolt.fill" : "bolt.slash.fill",
+                    tint: appState.exploitStatus.isSuccess ? .green : .secondary
+                )
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(
-            Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
+        .padding(.horizontal, AppTheme.pageInset)
+    }
+}
+
+private struct DashboardStatusRow: View {
+    let title: String
+    let value: String
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            AppRowIcon(systemName: systemImage, tint: tint, symbolSize: 15, frameSize: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint == AppTheme.accent ? Color.primary : tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 0)
+        }
+        .settingsOptionCardContent()
     }
 }
 
@@ -252,8 +268,8 @@ private extension FreeFireGame {
 
     var aimProjectNames: [String] {
         switch self {
-        case .max: return ["Aim Neck", "Aim Chest", "Aim Body", "Aim Drag", "Aim Magic", "Aim Đầu"]
-        case .regular: return ["Aim Body Free Fire", "Aim Drag Free Fire", "Aim Neck Free Fire", "Aim Head Free Fire", "Aim Magic Free Fire", "Unlock FPS 144"]
+        case .max: return ["Aim Neck", "Aim Chest", "Aim Drag", "Aim Đầu"]
+        case .regular: return ["Aim Body Free Fire", "Aim Drag Free Fire", "Aim Neck Free Fire", "Aim Head Free Fire", "Unlock FPS 144"]
         case .capCut: return ["CapCut Pro"]
         }
     }
@@ -329,16 +345,10 @@ private struct FreeFireGameEntryView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20)
-            .background(
-                isAvailable
-                    ? Color(uiColor: .secondarySystemGroupedBackground)
-                    : Color(uiColor: .secondarySystemFill),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
+            .redGlassPanel(radius: 18)
             .opacity(isAvailable ? 1 : 0.7)
         }
-        .buttonStyle(.plain)
-        .disabled(!isAvailable)
+        .buttonStyle(RedPulseButtonStyle(cornerRadius: 18))
         .navigationDestination(isPresented: $navigateToPatch) {
             FreeFirePatchView(game: game)
         }
@@ -377,12 +387,38 @@ private struct FreeFirePatchView: View {
 
     // MARK: - Hàm lấy danh sách item
     private var aimItems: [PatchLibraryItem] {
-        let names = game.aimProjectNames
-        return names.compactMap { name in
-            store.items.first { item in
-                item.project?.name == name
+        var matchedIDs = Set<UUID>()
+        return game.aimProjectNames.compactMap { name in
+            let acceptedNames = aimNameAliases(for: name)
+            guard let item = store.items.first(where: { item in
+                let itemName = item.project?.name
+                    ?? item.packageURL.deletingPathExtension().lastPathComponent
+                return acceptedNames.contains(normalizedPatchName(itemName))
+            }), matchedIDs.insert(item.id).inserted else {
+                return nil
             }
+            return item
         }
+    }
+
+    private func normalizedPatchName(_ name: String) -> String {
+        name.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+        .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func aimNameAliases(for name: String) -> Set<String> {
+        let normalized = normalizedPatchName(name)
+        var aliases: Set<String> = [normalized]
+        if normalized == "aimdau" { aliases.insert("aimhead") }
+        if normalized == "aimhead" { aliases.insert("aimdau") }
+        return aliases
+    }
+
+    private var aimToggleGroup: PatchToggleGroup {
+        game == .max ? .aimMax : .aimFreeFire
     }
 
     private var locationItems: [PatchLibraryItem] {
@@ -405,19 +441,15 @@ private struct FreeFirePatchView: View {
 
     // MARK: - Display Name
     private func aimDisplayName(for item: PatchLibraryItem) -> String {
-        switch item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent {
-        case "Aim Neck": return language.text("freefire.aim_neck")
-        case "Aim Chest": return language.text("freefire.aim_chest")
-        case "Aim Body": return language.text("freefire.aim_body")
-        case "Aim Drag": return language.text("freefire.aim_drag")
-        case "Aim Magic": return language.text("freefire.aim_magic")
-        case "Aim Đầu": return language.text("freefire.aim_head")
-        case "Aim Neck Free Fire": return language.text("freefire.aim_neck")
-        case "Aim Body Free Fire": return language.text("freefire.aim_body")
-        case "Aim Drag Free Fire": return language.text("freefire.aim_drag")
-        case "Aim Head Free Fire": return language.text("freefire.aim_head")
-        case "Aim Magic Free Fire": return language.text("freefire.aim_magic")
-        case "Unlock FPS 144": return language.text("freefire.unlock_fps_144")
+        let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
+        switch normalizedPatchName(name) {
+        case "aimneck", "aimneckfreefire": return language.text("freefire.aim_neck")
+        case "aimchest": return language.text("freefire.aim_chest")
+        case "aimdrag", "aimdragfreefire": return language.text("freefire.aim_drag")
+        case "aimdau", "aimhead": return language.text("freefire.aim_head")
+        case "aimbodyfreefire": return language.text("freefire.aim_body")
+        case "aimheadfreefire": return language.text("freefire.aim_head")
+        case "unlockfps144": return language.text("freefire.unlock_fps_144")
         default: return item.project?.name ?? language.text("freefire.aim_file")
         }
     }
@@ -481,6 +513,7 @@ private struct FreeFirePatchView: View {
                             Label(language.text("freefire.mod_skin"), systemImage: "paintbrush.fill").tag(2)
                         }
                         .pickerStyle(.segmented)
+                        .redGlassPanel(radius: 16)
                     }
 
                     if store.isBusy {
@@ -492,63 +525,57 @@ private struct FreeFirePatchView: View {
 
                     if game == .capCut {
                         if let item = aimItems.first {
-                            Toggle(isOn: Binding(
+                            PatchToggleCard(title: language.text("capcut.activate_pro"), systemImage: "crown.fill", isOn: Binding(
                                 get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
                                 set: { store.setEnabled($0, for: item, group: .capCut) }
-                            )) {
-                                Label(language.text("capcut.activate_pro"), systemImage: "crown.fill")
-                            }
-                            .padding()
-                            .background(
-                                Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                            .disabled(store.isBusy)
+                            ), disabled: store.isBusy)
                         }
                     } else if selectedSegment == 0 {
-                        ForEach(aimItems) { item in
-                            Toggle(isOn: Binding(
-                                get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
-                                set: { store.setEnabled($0, for: item, group: .aim) }
-                            )) {
-                                Label(aimDisplayName(for: item), systemImage: "scope")
+                        if aimItems.isEmpty {
+                            VStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(AppTheme.accent)
+                                Text(language.text("patch.empty_title"))
+                                    .font(.headline)
+                                Text(language.text("patch.empty_message"))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
                             }
-                            .padding()
-                            .background(
-                                Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                            .disabled(store.isBusy)
+                            .frame(maxWidth: .infinity)
+                            .padding(16)
+                            .redGlassPanel(radius: 15)
+                        } else {
+                            ForEach(aimItems) { item in
+                                if item.isLocked {
+                                    Button {
+                                        store.requestUnlock(for: item)
+                                    } label: {
+                                        LockedAimPatchCard(title: aimDisplayName(for: item))
+                                    }
+                                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 15))
+                                    .disabled(store.isBusy)
+                                } else {
+                                    PatchToggleCard(title: aimDisplayName(for: item), systemImage: "scope", isOn: Binding(
+                                        get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
+                                        set: { store.setEnabled($0, for: item, group: aimToggleGroup) }
+                                    ), disabled: store.isBusy)
+                                }
+                            }
                         }
                     } else if selectedSegment == 1 {
                         ForEach(locationItems) { item in
-                            Toggle(isOn: Binding(
+                            PatchToggleCard(title: locationDisplayName(for: item), systemImage: "location.fill", isOn: Binding(
                                 get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
                                 set: { store.setEnabled($0, for: item, group: .location) }
-                            )) {
-                                Label(locationDisplayName(for: item), systemImage: "location.fill")
-                            }
-                            .padding()
-                            .background(
-                                Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                            .disabled(store.isBusy)
+                            ), disabled: store.isBusy)
                         }
                     } else {
                         ForEach(skinItems) { item in
-                            Toggle(isOn: Binding(
+                            PatchToggleCard(title: skinDisplayName(for: item), systemImage: "tshirt.fill", isOn: Binding(
                                 get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
                                 set: { store.setEnabled($0, for: item, group: .skin) }
-                            )) {
-                                Label(skinDisplayName(for: item), systemImage: "tshirt.fill")
-                            }
-                            .padding()
-                            .background(
-                                Color(uiColor: .secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                            .disabled(store.isBusy)
+                            ), disabled: store.isBusy)
                         }
                     }
 
@@ -572,10 +599,18 @@ private struct FreeFirePatchView: View {
                         isGameAvailable ? AppTheme.accent : Color(uiColor: .systemGray4),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
+                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
                 }
             }
             .padding(16)
         }
+        .background {
+            ZStack {
+                NeonBackdrop()
+                FallingRedParticlesBackdrop()
+            }
+        }
+        .tint(AppTheme.accent)
         .navigationTitle(language.text(game.titleKey))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -584,14 +619,14 @@ private struct FreeFirePatchView: View {
         .task {
             await loadPatchLibrary()
         }
-        .alert(item: $store.alert) { alert in
-            let title = Text(language.text(alert.titleKey))
-            let message = Text(alert.message(language: language))
-            return Alert(
-                title: title,
-                message: message,
-                dismissButton: .default(Text(language.text("common.ok")))
-            )
+        .overlay {
+            if let alert = store.alert {
+                PatchOperationDialog(alert: alert) {
+                    store.alert = nil
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                .zIndex(10)
+            }
         }
     }
 
@@ -661,6 +696,99 @@ private struct FreeFirePatchView: View {
 
     // Static flag để chỉ load một lần
     private static var loadedGames: Set<FreeFireGame> = []
+}
+
+struct PatchOperationDialog: View {
+    @Environment(\.appLanguage) private var language
+    let alert: PatchStoreAlert
+    let onDismiss: () -> Void
+
+    private var isSuccess: Bool { alert.titleKey == "common.done" }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.62)
+                .ignoresSafeArea()
+            VStack(spacing: 15) {
+                Image(systemName: isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 38, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .shadow(color: AppTheme.glow, radius: 12)
+                Text(language.text(alert.titleKey))
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                Text(alert.message(language: language))
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.78))
+                    .multilineTextAlignment(.center)
+                Button(action: onDismiss) {
+                    Text(language.text("common.ok"))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(AppTheme.accent.opacity(0.86), in: Capsule())
+                }
+                .buttonStyle(RedPulseButtonStyle(cornerRadius: 24))
+            }
+            .padding(22)
+            .frame(maxWidth: 340)
+            .redGlassPanel(radius: 22)
+            .padding(.horizontal, 28)
+        }
+        .animation(.easeOut(duration: 0.18), value: alert.id)
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
+private struct LockedAimPatchCard: View {
+    @Environment(\.appLanguage) private var language
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(language.text("patch.tap_to_unlock"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(AppTheme.accent)
+        }
+        .padding(14)
+        .redGlassPanel(radius: 15)
+    }
+}
+
+private struct PatchToggleCard: View {
+    let title: String
+    let systemImage: String
+    @Binding var isOn: Bool
+    var disabled = false
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Label(title, systemImage: systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.primary)
+        }
+        .tint(AppTheme.accent)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .redGlassPanel(radius: 15)
+        .shadow(color: isOn ? AppTheme.accent.opacity(0.38) : .clear, radius: 16)
+        .animation(.spring(response: 0.30, dampingFraction: 0.70), value: isOn)
+        .disabled(disabled)
+    }
 }
 
 // MARK: - FreeFireArtwork

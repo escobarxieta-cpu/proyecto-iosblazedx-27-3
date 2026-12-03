@@ -2,7 +2,9 @@ import Foundation
 import AVFAudio
 import Network
 import UserNotifications
+#if canImport(AirliftFFI)
 import AirliftFFI
+#endif
 
 @MainActor
 final class PairingController: NSObject, ObservableObject {
@@ -51,6 +53,11 @@ final class PairingController: NSObject, ObservableObject {
     }
 
     func start(pinNotificationTitle: String, pinNotificationBodyFormat: String) {
+#if !canImport(AirliftFFI)
+        errorMessage = "Direct pairing is only available when Airlift is linked."
+        status = "Pairing failed"
+        return
+#else
         guard !isRunning else {
             errorMessage = PairingError.alreadyRunning.localizedDescription
             return
@@ -86,6 +93,7 @@ final class PairingController: NSObject, ObservableObject {
             self.stopKeepAliveAfterReturn()
             Self.removeLegacyTransportLogs()
         }
+#endif
     }
 
     func cancel() {
@@ -111,6 +119,7 @@ final class PairingController: NSObject, ObservableObject {
         }
     }
 
+#if canImport(AirliftFFI)
     private func runHost() {
         let outputPath = Self.pairingFileURL.path
         let name = hostName
@@ -161,6 +170,8 @@ final class PairingController: NSObject, ObservableObject {
         }
     }
 
+#endif
+
     private func finish(_ result: Result<URL, Error>) {
         stopAdvertising()
         isRunning = false
@@ -199,6 +210,7 @@ final class PairingController: NSObject, ObservableObject {
         netService = nil
     }
 
+#if canImport(AirliftFFI)
     private func installAirliftLogger() {
         guard !Self.airliftLoggerInstalled else { return }
         let result = al_log_init(airliftLogCallback, nil)
@@ -208,6 +220,13 @@ final class PairingController: NSObject, ObservableObject {
         }
         Self.airliftLoggerInstalled = true
     }
+
+#endif
+
+#if !canImport(AirliftFFI)
+    private func runHost() {}
+    private func installAirliftLogger() {}
+#endif
 
     private func requestPinNotifications() async {
         let center = UNUserNotificationCenter.current()
@@ -254,12 +273,15 @@ final class PairingController: NSObject, ObservableObject {
     }
 }
 
+#if canImport(AirliftFFI)
 private let airliftLogCallback: ALLogCallback = { _, message in
     guard let message else { return }
     let line = String(cString: message).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !line.isEmpty else { return }
     log("Airlift: \(line)")
 }
+
+#endif
 
 @MainActor
 private final class PairingLocalNetworkAuthorization {
@@ -347,6 +369,7 @@ private final class PairingKeepAlive {
     }
 }
 
+#if canImport(AirliftFFI)
 private let pairingReadyCallback: ALPairReadyCb = { context, serviceID, port, keys, values, count in
     guard let context, let serviceID else { return }
     let controller = Unmanaged<PairingController>.fromOpaque(context).takeUnretainedValue()
@@ -371,3 +394,4 @@ private let pairingPinCallback: ALPairPinCb = { pin, context in
         controller.handlePin(copiedPin)
     }
 }
+#endif

@@ -48,7 +48,6 @@
 "settings.pairing_import_failed" = "Não foi possível ler ou salvar o arquivo de pareamento.";
 "settings.exploit_compatibility" = "Compatibilidade do exploit";
 "settings.exploit_unverified" = "Não verificado";
-"settings.verified_versions" = "Builds de iOS listados";
 "settings.load_containers" = "Carregar containers";
 "settings.container_loading" = "Carregando containers…";
 "settings.containers_ready" = "Carregados";
@@ -106,9 +105,9 @@
 "onboarding.language_title" = "Escolha seu idioma";
 "onboarding.language_subtitle" = "Você pode alterar depois nas Configurações.";
 "onboarding.language_hint" = "Selecione um idioma para continuar.";
-"onboarding.welcome_title" = "Bem-vindo ao Support Patch";
-"onboarding.welcome_message" = "Desenvolvido por Hole30601";
-"onboarding.welcome_badge" = "Identidade oficial do Support Patch";
+"onboarding.welcome_title" = "Welcome By EXTERNAL BLAZED X PREMIUN";
+"onboarding.welcome_message" = "Developer By blazed_x";
+"onboarding.welcome_badge" = "Identidade de projeto independente External";
 "onboarding.versions_title" = "Versões do iOS suportadas";
 "onboarding.versions_subtitle" = "O Support Patch permite somente os identificadores de build exatos listados em Ajustes.";
 "onboarding.versions_footer" = "Este dispositivo: iOS %@ (%@)";
@@ -175,3 +174,9 @@
 "cleaner.confirm_title" = "Excluir dados temporários?";
 "cleaner.confirm_message" = "O Support Patch excluirá permanentemente Library/Caches e tmp de %lld apps selecionados (%@). Feche esses apps antes. A próxima abertura pode demorar mais ao reconstruir os caches. Isso não pode ser desfeito.";
 "cleaner.confirm_action" = "Limpar agora";
+
+"dashboard.device_status" = "Status do dispositivo";
+"settings.title" = "Ajustes";
+"settings.logs_section" = "Logs da sessão";
+"settings.open_logs" = "Abrir logs";
+"logs.entry_count" = "%lld entradas";
