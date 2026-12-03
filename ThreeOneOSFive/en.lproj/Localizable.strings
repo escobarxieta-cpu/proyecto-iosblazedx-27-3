@@ -307,7 +307,7 @@
 "settings.exploit_compatibility" = "Exploit compatibility";
 "settings.exploit_unverified" = "Unverified";
 "settings.current_version" = "Current version";
-"settings.verified_versions" = "Verified versions";
+"settings.verified_versions" = "Listed iOS builds";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";
@@ -598,4 +598,3 @@
 "wallpaper.error.install" = "Installation failed and any descriptors added during this attempt were rolled back.";
 "wallpaper.error.restore" = "Support Patch could not safely remove every descriptor from this installation.";
 "wallpaper.error.unknown" = "An unexpected error occurred. Review Session Logs for details.";
-

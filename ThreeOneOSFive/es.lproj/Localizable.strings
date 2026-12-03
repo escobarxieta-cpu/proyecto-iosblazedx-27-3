@@ -48,6 +48,7 @@
 "settings.pairing_import_failed" = "No se pudo leer o guardar el archivo de emparejamiento.";
 "settings.exploit_compatibility" = "Compatibilidad del exploit";
 "settings.exploit_unverified" = "Sin verificar";
+"settings.verified_versions" = "Versiones y builds listados";
 "settings.load_containers" = "Cargar contenedores";
 "settings.container_loading" = "Cargando contenedores…";
 "settings.containers_ready" = "Cargados";

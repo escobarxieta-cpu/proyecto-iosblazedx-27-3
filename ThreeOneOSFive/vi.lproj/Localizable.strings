@@ -301,7 +301,7 @@
 "settings.exploit_compatibility" = "Tương thích exploit";
 "settings.exploit_unverified" = "Chưa xác minh";
 "settings.current_version" = "Phiên bản hiện tại";
-"settings.verified_versions" = "Phiên bản đã xác minh";
+"settings.verified_versions" = "Các build iOS được liệt kê";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";

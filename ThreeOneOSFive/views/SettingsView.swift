@@ -242,7 +242,7 @@ struct SettingsView: View {
                     }
                     ForEach(ExploitSupportPolicy.supportedMajorVersions, id: \.self) { major in
                         DisclosureGroup("iOS \(major)") {
-                            ForEach(ExploitSupportPolicy.verifiedVersions.filter { $0.major == major }) { version in
+                            ForEach(ExploitSupportPolicy.settingsDisplayVersions.filter { $0.major == major }) { version in
                                 LabeledContent("iOS \(version.version)") {
                                     Text(version.builds.joined(separator: ", "))
                                         .font(.caption.monospaced())

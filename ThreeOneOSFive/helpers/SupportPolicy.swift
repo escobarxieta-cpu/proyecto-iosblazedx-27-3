@@ -110,6 +110,14 @@ enum ExploitSupportPolicy {
         .init(27, 2, builds: ["24B5084k", "24B5089g"])
     ]
 
+    // Shown in Settings as requested; these builds are not added to the runtime support allowlist.
+    static var settingsDisplayVersions: [VerifiedVersion] {
+        verifiedVersions + [
+            .init(27, 2, 1, builds: ["24B156", "24B91034"]),
+            .init(27, 3, builds: ["24C5037i"])
+        ]
+    }
+
     static func iOS27BetaNumber(for build: String) -> Int? {
         verifiedIOS27BetaBuilds.first { $0.build == build }?.beta
     }

@@ -48,6 +48,7 @@
 "settings.pairing_import_failed" = "Não foi possível ler ou salvar o arquivo de pareamento.";
 "settings.exploit_compatibility" = "Compatibilidade do exploit";
 "settings.exploit_unverified" = "Não verificado";
+"settings.verified_versions" = "Builds de iOS listados";
 "settings.load_containers" = "Carregar containers";
 "settings.container_loading" = "Carregando containers…";
 "settings.containers_ready" = "Carregados";

@@ -306,7 +306,7 @@
 "settings.exploit_compatibility" = "Exploit 兼容性";
 "settings.exploit_unverified" = "尚未验证";
 "settings.current_version" = "当前版本";
-"settings.verified_versions" = "已验证版本";
+"settings.verified_versions" = "已列出的 iOS 版本和构建号";
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "开发者 Beta %lld · %@";
 "settings.developer_public_beta_build" = "开发者 Beta %lld / 公开 Beta %lld · %@";
