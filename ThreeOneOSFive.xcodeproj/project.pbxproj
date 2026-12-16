@@ -12,7 +12,9 @@
 		3105A203 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A023; };
 		3105A242 /* ActivationGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A114; };
 		3105K200 /* PairingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105K201; };
-				3105L200 /* GrappaHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105L201; };
+		3105K204 /* LicenseAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105K205; };
+		3105K206 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105K207; };
+		3105L200 /* GrappaHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105L201; };
 		3105A204 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A024; };
 		3105A205 /* Utils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A025; };
 		3105A206 /* SBX.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A026; };
@@ -134,6 +136,8 @@
 		3105A114 /* ActivationGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationGate.swift; sourceTree = "<group>"; };
 		3105K201 /* PairingController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingController.swift; sourceTree = "<group>"; };
 		3105K203 /* AirliftFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "build-deps/AirCard-iOS/AirliftFFI.xcframework"; sourceTree = "<group>"; };
+		3105K205 /* LicenseAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseAPIClient.swift; sourceTree = "<group>"; };
+		3105K207 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		3105B114 /* PatchProjectModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchProjectModels.swift; sourceTree = "<group>"; };
 		3105B115 /* PatchPackageCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchPackageCodec.swift; sourceTree = "<group>"; };
 		3105B116 /* PatchKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchKeyStore.swift; sourceTree = "<group>"; };
@@ -240,6 +244,7 @@
 			children = (
 				3105A098 /* DesignSystem.swift */,
 				3105A023 /* SettingsView.swift */,
+				3105K207 /* LoginView.swift */,
 				3105A024 /* LogView.swift */,
 				3105A105 /* AppDataBrowserView.swift */,
 				3105A112 /* FileBrowserView.swift */,
@@ -260,6 +265,7 @@
 			children = (
 				3105A114 /* ActivationGate.swift */,
 				3105K201 /* PairingController.swift */,
+				3105K205 /* LicenseAPIClient.swift */,
 				3105L201 /* GrappaHelper.m */,
 				3105L202 /* GrappaHelper.h */,
 				3105A099 /* Localization.swift */,
@@ -393,7 +399,9 @@
 			files = (
 				3105A200, 3105A201, 3105A203, 3105A204, 3105A242,
 				3105K200,
-								3105L200,
+				3105K204,
+				3105K206,
+				3105L200,
 								3105A205, 3105A206, 3105A207, 3105A209,
 				3105A210, 3105A220, 3105A221, 3105A222, 3105A223,
 				3105A224, 3105A225,
