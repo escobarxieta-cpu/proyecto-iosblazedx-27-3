@@ -10,6 +10,7 @@
 | forcequitOS | `bad_query` research | [GitHub profile](https://github.com/forcequitOS) |
 | opa334 and Dopamine contributors | Kernel-exploit research foundation | [Dopamine](https://github.com/opa334/Dopamine) |
 | Christoph Kolbicz (WQ Files) | LaunchServices `bdsl` CSStore parser ported in `LaunchServicesStore.swift` (GPL-3.0-or-later). The app list is built from that database instead of granting every container. | [WQFiles](https://github.com/kolbicz/WQFiles) |
+| Johnny Franks / Mak5er contributors | AirliftFFI Rust static framework used by pairing and remote file operations (MIT) | [AirCard-iOS](https://github.com/Mak5er/AirCard-iOS) |
 
 Original portions of 3105 are distributed under GPL-3.0. Pocket-Poster also publishes a GPL-3.0 license in its upstream repository. WQ Files is GPL-3.0-or-later; `LaunchServicesStore.swift` remains under that license and is not relicensed. FilzaSlop did not expose a repository license through GitHub when this notice was prepared. Review each upstream project and its current terms before redistributing derived code.
 

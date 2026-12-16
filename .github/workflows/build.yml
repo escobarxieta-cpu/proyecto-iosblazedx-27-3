@@ -11,6 +11,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Checkout AirliftFFI dependency
+        uses: actions/checkout@v4
+        with:
+          repository: Mak5er/AirCard-iOS
+          ref: 40640c4d827aeab8d798285b57d24fcf6be070d0
+          path: build-deps/AirCard-iOS
+
       - name: Build for iOS Simulator
         run: >-
           xcodebuild
