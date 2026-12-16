@@ -602,8 +602,10 @@ enum LocalDevTunnelProbe {
             }
         }
         guard read == 0, local.sin_addr.s_addr != 0 else { return nil }
-        return withUnsafeMutablePointer(to: &local) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) numericHost
+        return withUnsafeMutablePointer(to: &local) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { rebound in
+                numericHost(rebound)
+            }
         }
     }
 
