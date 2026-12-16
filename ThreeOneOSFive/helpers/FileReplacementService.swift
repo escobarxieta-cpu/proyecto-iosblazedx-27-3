@@ -167,43 +167,23 @@ enum FileReplacementService {
         let remoteTarget = URL(fileURLWithPath: remoteContainerPath, isDirectory: true)
             .appendingPathComponent(relativePath)
         _ = try validatedRemoteTargetURL(remoteTarget.path)
-        log("patch: Airlift remote read started \(bundleID)/\(relativePath)")
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("3105-remote-read-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: outputURL) }
-
-        var errorPointer: UnsafeMutablePointer<CChar>?
-        let returnCode = pairingFileURL.path.withCString { pairingPath in
-            remoteTarget.path.withCString { targetPath in
-                outputURL.path.withCString { outputPath in
-                    al_exploit_read_file(
-                        pairingPath,
-                        targetPath,
-                        outputPath,
-                        patchAirliftLogCallback,
-                        nil,
-                        &errorPointer
-                    )
-                }
-            }
-        }
-        let remoteError = errorPointer.map { String(cString: $0) }
-        if let errorPointer { al_string_free(errorPointer) }
-        guard returnCode == 0 else {
-            let detail = remoteError ?? "Remote file read failed (\(returnCode))."
-            log("patch: Airlift remote read failed \(bundleID)/\(relativePath) rc=\(returnCode) detail=\(detail)")
-            throw PatchPackageError.remoteReplacementFailed(detail)
-        }
+        log("patch: remote backup read started \(bundleID)/\(relativePath)")
         let data: Data
         do {
-            data = try Data(contentsOf: outputURL, options: .mappedIfSafe)
+            let values = try remoteTarget.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+            guard values.isSymbolicLink != true, values.isDirectory != true else {
+                throw PatchPackageError.unsafeTargetPath
+            }
+            data = try Data(contentsOf: remoteTarget, options: .mappedIfSafe)
+        } catch let error as PatchPackageError {
+            throw error
         } catch {
             throw PatchPackageError.remoteReplacementFailed("Remote file backup could not be loaded.")
         }
         guard data.count <= 32 * 1_024 * 1_024 else {
             throw PatchPackageError.sizeLimitExceeded
         }
-        log("patch: Airlift read \(bundleID)/\(relativePath) bytes=\(data.count)")
+        log("patch: remote backup read \(bundleID)/\(relativePath) bytes=\(data.count)")
         return data
     }
 
@@ -623,7 +603,7 @@ enum LocalDevTunnelProbe {
         }
         guard read == 0, local.sin_addr.s_addr != 0 else { return nil }
         return withUnsafeMutablePointer(to: &local) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1, numericHost)
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) numericHost
         }
     }
 
